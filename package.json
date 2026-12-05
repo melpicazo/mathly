@@ -16,14 +16,17 @@
   "license": "ISC",
   "type": "module",
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^22.20.7",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
   "dependencies": {
     "ws": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

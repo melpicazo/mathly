@@ -3,7 +3,10 @@ import {
   ANSWER_WINDOW_MS,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  HOST_GRACE_MS,
+  LOBBY_IDLE_MS,
   START_SCORE,
+  WINNER_IDLE_MS,
   scrollDurationMs,
   secondsPerSlot,
 } from '../game/difficulty.js';
@@ -50,6 +53,11 @@ export class Room {
   winnerIds: string[] = [];
   entrants: string[] = [];
   timer: ReturnType<typeof setTimeout> | null = null;
+  scrollMs = 0;
+  frozenElapsed = 0; // scroll ms already played, valid while paused
+  frozenRemaining = 0; // answer ms left, valid while paused
+  private hostGraceTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   private hostSend: Send | null = null;
   private readonly opts: RoomOptions;
@@ -58,6 +66,7 @@ export class Room {
     this.code = code;
     this.hostToken = hostToken;
     this.opts = opts;
+    this.armIdle(LOBBY_IDLE_MS);
   }
 
   get phase(): Phase {
@@ -69,13 +78,63 @@ export class Room {
   }
 
   attachHost(send: Send): void {
+    if (this._phase === 'closed') return;
     this.hostSend = send;
+    if (this.hostGraceTimer !== null) {
+      clearTimeout(this.hostGraceTimer);
+      this.hostGraceTimer = null;
+    }
+    if (this.paused) this.unpause();
     this.broadcast();
   }
 
-  detachHost(): void {
+  detachHost(send?: Send): void {
+    if (this._phase === 'closed') return;
+    if (send && send !== this.hostSend) return;
     this.hostSend = null;
+    if (this.hostGraceTimer === null) {
+      this.hostGraceTimer = setTimeout(() => {
+        this.hostGraceTimer = null;
+        this.close();
+      }, HOST_GRACE_MS);
+    }
+    if (this._phase === 'scroll' || this._phase === 'answer') this.pause();
     this.broadcast();
+  }
+
+  private pause(): void {
+    const now = Date.now();
+    if (this._phase === 'scroll') this.frozenElapsed = now - this.scrollStartedAt;
+    else this.frozenRemaining = this.answerDeadline - now;
+    this.clearTimer();
+    this.paused = true;
+  }
+
+  private unpause(): void {
+    const now = Date.now();
+    this.paused = false;
+    if (this._phase === 'scroll') {
+      this.scrollStartedAt = now - this.frozenElapsed;
+      this.setTimer(this.scrollMs - this.frozenElapsed, () => this.beginAnswer());
+    } else if (this._phase === 'answer') {
+      this.answerDeadline = now + this.frozenRemaining;
+      this.setTimer(this.frozenRemaining, () => this.resolve());
+    }
+  }
+
+  private armIdle(ms: number): void {
+    this.clearIdle();
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      this.close();
+    }, ms);
+  }
+
+  private clearIdle(): void {
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
   }
 
   join(
@@ -101,6 +160,7 @@ export class Room {
       send,
     };
     this.players.set(player.id, player);
+    this.clearIdle();
     this.broadcast();
     return { ok: true, playerId: player.id, playerToken: player.token };
   }
@@ -109,6 +169,7 @@ export class Room {
     playerToken: string,
     send: Send,
   ): { ok: true; playerId: string } | { ok: false; reason: string } {
+    if (this._phase === 'closed') return { ok: false, reason: 'Room is closed' };
     for (const p of this.players.values()) {
       if (p.token === playerToken) {
         p.send = send;
@@ -119,11 +180,15 @@ export class Room {
     return { ok: false, reason: 'Unknown room code' };
   }
 
-  detachPlayer(playerId: string): void {
+  detachPlayer(playerId: string, send?: Send): void {
+    if (this._phase === 'closed') return;
     const p = this.players.get(playerId);
     if (!p) return;
-    if (this._phase === 'lobby') this.players.delete(playerId);
-    else p.send = null;
+    if (send && send !== p.send) return;
+    if (this._phase === 'lobby') {
+      this.players.delete(playerId);
+      if (this.players.size === 0) this.armIdle(LOBBY_IDLE_MS);
+    } else p.send = null;
     this.broadcast();
   }
 
@@ -162,6 +227,7 @@ export class Room {
     this.scrollStartedAt = Date.now();
     this._phase = 'scroll';
     const ms = scrollDurationMs(equationTokens(eq).length, secondsPerSlot(this.round));
+    this.scrollMs = ms;
     this.setTimer(ms, () => this.beginAnswer());
     this.broadcast();
   }
@@ -198,6 +264,7 @@ export class Room {
       this.clearTimer();
       this.winnerIds = winners;
       this._phase = 'winner';
+      this.armIdle(WINNER_IDLE_MS);
       this.broadcast();
     }
     return { ok: true };
@@ -218,10 +285,20 @@ export class Room {
   }
 
   close(): void {
+    if (this._phase === 'closed') return;
     this.clearTimer();
+    this.clearIdle();
+    if (this.hostGraceTimer !== null) {
+      clearTimeout(this.hostGraceTimer);
+      this.hostGraceTimer = null;
+    }
     this._phase = 'closed';
     this.hostSend?.({ t: 'closed' });
-    for (const p of this.players.values()) p.send?.({ t: 'closed' });
+    for (const p of this.players.values()) {
+      p.send?.({ t: 'closed' });
+      p.send = null;
+    }
+    this.hostSend = null;
     this.opts.onClose?.();
   }
 
@@ -254,7 +331,7 @@ export function hostView(room: Room, now: number): HostView {
       tokens: equationTokens(room.equation),
       secondsPerSlot: secondsPerSlot(room.round),
       startedAt: room.scrollStartedAt,
-      elapsedMs: now - room.scrollStartedAt,
+      elapsedMs: room.paused ? room.frozenElapsed : now - room.scrollStartedAt,
     };
   }
   if (room.phase === 'answer') {

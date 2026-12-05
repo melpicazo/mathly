@@ -91,6 +91,7 @@ export class Room {
   detachHost(send?: Send): void {
     if (this._phase === 'closed') return;
     if (send && send !== this.hostSend) return;
+    if (this.hostSend === null) return; // already detached; keep frozen time and grace deadline
     this.hostSend = null;
     if (this.hostGraceTimer === null) {
       this.hostGraceTimer = setTimeout(() => {

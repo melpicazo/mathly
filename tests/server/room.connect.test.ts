@@ -89,6 +89,26 @@ describe('host pause and resume', () => {
     expect(room.submit(ids[0]!, 16)).toBe(false);
   });
 
+  it('repeat detach while paused keeps frozen time and grace deadline', () => {
+    const onClose = vi.fn();
+    const { room, host } = setup(2, onClose);
+    vi.advanceTimersByTime(15_000);
+    room.detachHost();
+    vi.advanceTimersByTime(45_000);
+    room.detachHost();
+    reattach(room, host);
+    expect(last(host, 'host').answer!.deadline).toBe(60_000 + 17_000);
+    expect(room.phase).toBe('answer');
+
+    room.detachHost();
+    vi.advanceTimersByTime(60_000);
+    room.detachHost();
+    vi.advanceTimersByTime(59_999);
+    expect(onClose).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('no pause in results', () => {
     const { room } = setup(2);
     vi.advanceTimersByTime(32_000);

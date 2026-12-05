@@ -28,6 +28,16 @@ describe('RoomRegistry', () => {
     expect(reg.get(` ${room.code.toLowerCase()} `)).toBe(room);
   });
 
+  it('closeAll closes every room', () => {
+    const reg = new RoomRegistry();
+    const a = reg.create();
+    const b = reg.create();
+    reg.closeAll();
+    expect(a.phase).toBe('closed');
+    expect(b.phase).toBe('closed');
+    expect(reg.get(a.code)).toBeUndefined();
+  });
+
   it('a closed room is removed', () => {
     const reg = new RoomRegistry();
     const room = reg.create();

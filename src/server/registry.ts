@@ -30,4 +30,8 @@ export class RoomRegistry {
   get(code: string): Room | undefined {
     return this.rooms.get(code.trim().toUpperCase());
   }
+
+  closeAll(): void {
+    for (const room of [...this.rooms.values()]) room.close();
+  }
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import { RoomRegistry } from '../../src/server/registry.js';
 import { createServer } from '../../src/server/server.js';
 import type { ServerMsg } from '../../src/shared/protocol.js';
 
@@ -141,5 +142,33 @@ describe('server', () => {
     expect((await fetch(base() + '/nope')).status).toBe(404);
     expect((await fetch(base() + '/assets/..%2f..%2fpackage.json')).status).toBe(404);
     expect((await fetch(base() + '/assets/%2e%2e/%2e%2e/package.json')).status).toBe(404);
+    expect((await fetch(base() + '/assets/..%2f..%2fsrc%2fserver%2fmain.js')).status).toBe(404);
+  });
+
+  it('a socket can start over after its room closes', async () => {
+    const registry = new RoomRegistry();
+    srv = await createServer(0, registry);
+    const { host, code } = await hostRoom();
+    registry.get(code)!.close();
+    await host.next('closed');
+    host.send({ t: 'host:create' });
+    expect((await host.next('hostWelcome')).code).not.toBe(code);
+  });
+
+  it('host:newRoom from winner closes the old room and phones can rejoin', async () => {
+    const registry = new RoomRegistry();
+    srv = await createServer(0, registry);
+    const { host, code } = await hostRoom();
+    const p = await connect();
+    p.send({ t: 'play:join', code, name: 'Ann' });
+    await p.next('playerWelcome');
+    registry.get(code)!._phase = 'winner';
+    host.send({ t: 'host:newRoom' });
+    const w = await host.next('hostWelcome');
+    expect(w.code).not.toBe(code);
+    expect(host.msgs.some((m) => m.t === 'closed')).toBe(false);
+    await p.next('closed');
+    p.send({ t: 'play:join', code: w.code, name: 'Ann' });
+    expect((await p.next('playerWelcome')).code).toBe(w.code);
   });
 });

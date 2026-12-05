@@ -92,12 +92,12 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<v
 
 export async function createServer(
   port: number,
+  registry: RoomRegistry = new RoomRegistry(),
 ): Promise<{ url: string; close(): Promise<void> }> {
-  const registry = new RoomRegistry();
   const http = createHttpServer((req, res) => {
     void serveStatic(req, res);
   });
-  const wss = new WebSocketServer({ server: http, path: '/ws' });
+  const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 });
 
   wss.on('connection', (ws: WebSocket) => {
     const send: Send = (msg: ServerMsg) => {
@@ -112,6 +112,8 @@ export async function createServer(
     };
 
     const handle = (msg: ClientMsg) => {
+      // A session whose room has closed is no session: the socket may start over.
+      if (session && session.room.phase === 'closed') session = null;
       switch (msg.t) {
         case 'host:create':
           if (session) return;
@@ -223,6 +225,7 @@ export async function createServer(
     close: () =>
       new Promise<void>((resolve) => {
         for (const c of wss.clients) c.terminate();
+        registry.closeAll();
         wss.close(() => {
           http.close(() => resolve());
           http.closeAllConnections();

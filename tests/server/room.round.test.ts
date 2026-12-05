@@ -1,0 +1,194 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Equation } from '../../src/game/equation.js';
+import type { ServerMsg } from '../../src/shared/protocol.js';
+import { last, makeRoom } from './helpers.js';
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: 0 });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function fixed(): () => Equation {
+  return () => ({ numbers: [10, 5], ops: ['+'], answer: 15 });
+}
+
+function setup(n: number) {
+  const ctx = makeRoom({ build: fixed() });
+  const ids = ctx.joinN(n);
+  expect(ctx.room.start('host-token')).toEqual({ ok: true });
+  return { ...ctx, ids };
+}
+
+const toAnswer = () => vi.advanceTimersByTime(12_000);
+const toResults = () => vi.advanceTimersByTime(20_000);
+
+function keysOf(v: unknown, out: string[] = []): string[] {
+  if (Array.isArray(v)) v.forEach((x) => keysOf(x, out));
+  else if (v && typeof v === 'object') {
+    for (const [k, x] of Object.entries(v)) {
+      out.push(k);
+      keysOf(x, out);
+    }
+  }
+  return out;
+}
+
+describe('room rounds', () => {
+  it('scroll lasts (tokens+7)×sps', () => {
+    const { room } = setup(2);
+    vi.advanceTimersByTime(11_999);
+    expect(room.phase).toBe('scroll');
+    vi.advanceTimersByTime(1);
+    expect(room.phase).toBe('answer');
+  });
+
+  it('host scroll view has the script', () => {
+    const { host } = setup(2);
+    const s = last(host, 'host').scroll!;
+    expect(s.tokens).toEqual(['10', '+', '5']);
+    expect(s.secondsPerSlot).toBe(1.2);
+    expect(s.startedAt).toBe(0);
+  });
+
+  it('player views never leak', () => {
+    const { players, ids } = setup(2);
+    vi.advanceTimersByTime(5_000);
+    toAnswer();
+    vi.advanceTimersByTime(7_000);
+    const msgs: ServerMsg[] = players.get(ids[0]!)!;
+    expect(last(msgs, 'player').phase).toBe('answer');
+    expect(last(msgs, 'player').deadline).toBe(32_000);
+    for (const id of ids) {
+      for (const m of players.get(id)!) {
+        const keys = keysOf(m);
+        for (const bad of ['scroll', 'tokens', 'result', 'results', 'winners']) {
+          expect(keys).not.toContain(bad);
+        }
+      }
+    }
+  });
+
+  it('answer window is 20 s', () => {
+    const { room } = setup(2);
+    vi.advanceTimersByTime(31_999);
+    expect(room.phase).toBe('answer');
+    vi.advanceTimersByTime(1);
+    expect(room.phase).toBe('results');
+  });
+
+  it('one guess per player', () => {
+    const { room, host, ids } = setup(2);
+    toAnswer();
+    expect(room.submit(ids[0]!, 15)).toBe(true);
+    expect(room.submit(ids[0]!, 14)).toBe(false);
+    toResults();
+    const row = last(host, 'host').results!.rows.find((r) => r.id === ids[0])!;
+    expect(row.guess).toBe(15);
+    expect(row.name).toBe('P1');
+  });
+
+  it('late, scroll-time, and out-of-range guesses are discarded', () => {
+    const { room, ids } = setup(2);
+    expect(room.submit(ids[0]!, 15)).toBe(false);
+    toAnswer();
+    expect(room.submit(ids[0]!, -1)).toBe(false);
+    expect(room.submit(ids[0]!, 10_000)).toBe(false);
+    toResults();
+    expect(room.submit(ids[0]!, 15)).toBe(false);
+  });
+
+  it('non-integer guesses are discarded and do not use the turn', () => {
+    const { room, ids } = setup(2);
+    toAnswer();
+    for (const bad of [12.5, '15', NaN, null]) expect(room.submit(ids[0]!, bad)).toBe(false);
+    expect(room.submit(ids[0]!, 15)).toBe(true);
+  });
+
+  it('results then next round', () => {
+    const { room, host, ids } = setup(2);
+    toAnswer();
+    room.submit(ids[0]!, 15);
+    room.submit(ids[1]!, 0);
+    toResults();
+    const first = room.equation;
+    expect(room.advance('host-token')).toEqual({ ok: true });
+    expect(room.phase).toBe('scroll');
+    expect(room.round).toBe(2);
+    expect(room.equation).not.toBe(first);
+    expect(last(host, 'host').scroll!.startedAt).toBe(32_000);
+    expect(room.players.get(ids[1]!)!.score).toBe(85);
+    vi.advanceTimersByTime(10_200);
+    expect(room.phase).toBe('answer');
+  });
+
+  it('double advance', () => {
+    const { room, ids } = setup(2);
+    toAnswer();
+    room.submit(ids[0]!, 15);
+    room.submit(ids[1]!, 0);
+    toResults();
+    expect(room.advance('host-token').ok).toBe(true);
+    expect(room.advance('host-token')).toEqual({ ok: false, reason: 'Not now' });
+    expect(room.round).toBe(2);
+  });
+
+  it('eliminated player gets no pad and guesses are refused', () => {
+    const { room, players, ids } = setup(3);
+    toAnswer();
+    room.submit(ids[0]!, 15);
+    room.submit(ids[2]!, 15);
+    toResults();
+    room.advance('host-token');
+    vi.advanceTimersByTime(10_200);
+    expect(room.phase).toBe('answer');
+    expect(room.submit(ids[1]!, 15)).toBe(false);
+    const v = last(players.get(ids[1]!)!, 'player');
+    expect(v.out).toBe(true);
+    expect(v.deadline).toBeUndefined();
+    expect(room.submit(ids[0]!, 15)).toBe(true);
+  });
+
+  it('single survivor wins', () => {
+    const { room, host, ids } = setup(2);
+    toAnswer();
+    room.submit(ids[0]!, 15);
+    toResults();
+    const rows = last(host, 'host').results!.rows;
+    expect(rows.find((r) => r.id === ids[1])!.eliminated).toBe(true);
+    expect(room.advance('host-token').ok).toBe(true);
+    expect(room.phase).toBe('winner');
+    expect(last(host, 'host').winners).toEqual(['P1']);
+  });
+
+  it('host resume restores lobby/results/winner', () => {
+    const { room, ids } = setup(2);
+    const reattach = () => {
+      const msgs: ServerMsg[] = [];
+      room.detachHost();
+      room.attachHost((m) => msgs.push(m));
+      return last(msgs, 'host');
+    };
+    toAnswer();
+    room.submit(ids[0]!, 15);
+    toResults();
+    const r = reattach();
+    expect(r.phase).toBe('results');
+    expect(r.results!.answer).toBe(15);
+    expect(r.results!.rows).toHaveLength(2);
+    room.advance('host-token');
+    const w = reattach();
+    expect(w.phase).toBe('winner');
+    expect(w.winners).toEqual(['P1']);
+    expect(w.results!.rows).toHaveLength(2);
+  });
+
+  it('wipe winner', () => {
+    const { room, host } = setup(2);
+    vi.advanceTimersByTime(32_000);
+    room.advance('host-token');
+    expect(room.phase).toBe('winner');
+    expect(last(host, 'host').winners).toEqual(['P1', 'P2']);
+  });
+});

@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { MAX_PLAYERS, MIN_PLAYERS, START_SCORE, secondsPerSlot } from '../game/difficulty.js';
+import {
+  ANSWER_WINDOW_MS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  START_SCORE,
+  scrollDurationMs,
+  secondsPerSlot,
+} from '../game/difficulty.js';
 import { buildEquation, equationTokens, type Equation } from '../game/equation.js';
 import type { Rand } from '../game/rand.js';
-import type { ResultRow } from '../game/scoring.js';
+import { pickWinners, resolveRound, type ResultRow } from '../game/scoring.js';
 import type { HostView, Phase, PlayerView, ServerMsg } from '../shared/protocol.js';
 
 export type Send = (msg: ServerMsg) => void;
@@ -41,6 +48,7 @@ export class Room {
   lastAnswer = 0;
   lastRows: ResultRow[] = [];
   winnerIds: string[] = [];
+  entrants: string[] = [];
   timer: ReturnType<typeof setTimeout> | null = null;
 
   private hostSend: Send | null = null;
@@ -124,29 +132,93 @@ export class Room {
     if (this._phase !== 'lobby') return { ok: false, reason: 'Not now' };
     if (this.players.size < MIN_PLAYERS) return { ok: false, reason: 'Need at least two players' };
     this.round = 1;
-    const build = this.opts.build ?? ((r: number) => buildEquation(r, this.opts.rand ?? Math.random));
-    this.equation = build(this.round);
-    this.scrollStartedAt = Date.now();
     for (const p of this.players.values()) p.score = START_SCORE;
-    this._phase = 'scroll';
-    this.broadcast();
+    this.beginRound();
     return { ok: true };
   }
 
-  advance(hostToken: string): Result {
-    if (hostToken !== this.hostToken) return { ok: false, reason: 'Only the host can do that' };
-    return { ok: false, reason: 'Not now' };
+  private setTimer(ms: number, fn: () => void): void {
+    this.clearTimer();
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      fn();
+    }, ms);
   }
 
-  submit(_playerId: string, _value: unknown): boolean {
-    return false;
-  }
-
-  close(): void {
+  private clearTimer(): void {
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
     }
+  }
+
+  private beginRound(): void {
+    const build =
+      this.opts.build ?? ((r: number) => buildEquation(r, this.opts.rand ?? Math.random));
+    const eq = build(this.round);
+    this.equation = eq;
+    this.guesses = new Map();
+    this.entrants = [...this.players.values()].filter((p) => !p.out).map((p) => p.id);
+    this.scrollStartedAt = Date.now();
+    this._phase = 'scroll';
+    const ms = scrollDurationMs(equationTokens(eq).length, secondsPerSlot(this.round));
+    this.setTimer(ms, () => this.beginAnswer());
+    this.broadcast();
+  }
+
+  private beginAnswer(): void {
+    this._phase = 'answer';
+    this.answerDeadline = Date.now() + ANSWER_WINDOW_MS;
+    this.setTimer(ANSWER_WINDOW_MS, () => this.resolve());
+    this.broadcast();
+  }
+
+  private resolve(): void {
+    const eq = this.equation!;
+    const entrants = this.entrants.map((id) => ({ id, score: this.players.get(id)!.score }));
+    this.lastAnswer = eq.answer;
+    this.lastRows = resolveRound(entrants, eq.answer, this.guesses);
+    for (const row of this.lastRows) {
+      const p = this.players.get(row.id)!;
+      p.score = row.score;
+      if (row.score === 0) p.out = true;
+    }
+    this._phase = 'results';
+    this.broadcast();
+  }
+
+  advance(hostToken: string): Result {
+    if (hostToken !== this.hostToken) return { ok: false, reason: 'Only the host can do that' };
+    if (this._phase !== 'results') return { ok: false, reason: 'Not now' };
+    const winners = pickWinners(this.lastRows, this.lastAnswer);
+    if (winners === null) {
+      this.round += 1;
+      this.beginRound();
+    } else {
+      this.clearTimer();
+      this.winnerIds = winners;
+      this._phase = 'winner';
+      this.broadcast();
+    }
+    return { ok: true };
+  }
+
+  submit(playerId: string, value: unknown): boolean {
+    if (this._phase !== 'answer') return false;
+    if (this.paused) return false; // Task 5 sets this while the host is away
+    const p = this.players.get(playerId);
+    if (!p || p.out || !this.entrants.includes(playerId)) return false;
+    if (this.guesses.has(playerId)) return false;
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 9999) {
+      return false;
+    }
+    this.guesses.set(playerId, value);
+    this.broadcast();
+    return true;
+  }
+
+  close(): void {
+    this.clearTimer();
     this._phase = 'closed';
     this.hostSend?.({ t: 'closed' });
     for (const p of this.players.values()) p.send?.({ t: 'closed' });
@@ -216,7 +288,7 @@ export function playerView(room: Room, playerId: string, now: number): PlayerVie
     score: p.score,
     out: p.out,
   };
-  if (room.phase === 'answer') {
+  if (room.phase === 'answer' && !p.out) {
     view.deadline = room.answerDeadline;
     view.submitted = room.guesses.has(playerId);
   }

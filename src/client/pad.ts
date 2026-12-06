@@ -13,3 +13,39 @@ export function padBackspace(digits: string): string {
 export function padValue(digits: string): number | null {
   return digits === '' ? null : Number(digits);
 }
+
+/** Per-answer-phase pad state, kept across re-renders. */
+export interface PadState {
+  room: string;
+  round: number;
+  digits: string;
+  lockedIn: boolean;
+  /** Socket connection number in force when the guess was locked. */
+  lockedEpoch: number;
+}
+
+export const INITIAL_PAD: PadState = { room: '', round: -1, digits: '', lockedIn: false, lockedEpoch: -1 };
+
+/**
+ * Applies a server view. A new room or round resets the pad. The server's
+ * `submitted` is the truth: true locks; false clears an optimistic lock only
+ * if the socket reconnected since the submit (a same-connection view may
+ * simply predate the guess, and clearing would flash the pad back).
+ */
+export function padOnView(
+  s: PadState,
+  v: { code: string; round: number; submitted?: boolean },
+  epoch: number,
+): PadState {
+  if (v.code !== s.room || v.round !== s.round) {
+    return { ...INITIAL_PAD, room: v.code, round: v.round, lockedIn: v.submitted === true, lockedEpoch: epoch };
+  }
+  if (v.submitted === true) return s.lockedIn ? s : { ...s, lockedIn: true, lockedEpoch: epoch };
+  if (s.lockedIn && s.lockedEpoch !== epoch) return { ...s, lockedIn: false };
+  return s;
+}
+
+/** Records a submit; a dropped send (sent === false) locks nothing. */
+export function padOnSubmit(s: PadState, sent: boolean, epoch: number): PadState {
+  return sent ? { ...s, lockedIn: true, lockedEpoch: epoch } : s;
+}

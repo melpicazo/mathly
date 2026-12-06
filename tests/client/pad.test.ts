@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DIGITS, padAppend, padBackspace, padValue } from '../../src/client/pad.js';
+import { INITIAL_PAD, MAX_DIGITS, padAppend, padBackspace, padOnSubmit, padOnView, padValue } from '../../src/client/pad.js';
 
 describe('pad', () => {
   it('appends digits up to the maximum', () => {
@@ -15,6 +15,34 @@ describe('pad', () => {
   it('backspaces, and is a no-op on empty', () => {
     expect(padBackspace('123')).toBe('12');
     expect(padBackspace('')).toBe('');
+  });
+  const v = (code: string, round: number, submitted?: boolean) => ({ code, round, submitted });
+  it('a new room resets state even with the same round number', () => {
+    let s = padOnView(INITIAL_PAD, v('ABCD', 1, false), 1);
+    s = padOnSubmit({ ...s, digits: '42' }, true, 1);
+    expect(s.lockedIn).toBe(true);
+    s = padOnView(s, v('WXYZ', 1, false), 1);
+    expect(s.lockedIn).toBe(false);
+    expect(s.digits).toBe('');
+  });
+  it('a new round resets digits; the same round keeps them', () => {
+    const s = { ...padOnView(INITIAL_PAD, v('ABCD', 1, false), 1), digits: '12' };
+    expect(padOnView(s, v('ABCD', 1, false), 1).digits).toBe('12');
+    expect(padOnView(s, v('ABCD', 2, false), 1).digits).toBe('');
+  });
+  it('a dropped send does not lock', () => {
+    const s = padOnView(INITIAL_PAD, v('ABCD', 1, false), 1);
+    expect(padOnSubmit(s, false, 1).lockedIn).toBe(false);
+  });
+  it('a view with submitted:true locks', () => {
+    const s = padOnView(INITIAL_PAD, v('ABCD', 1, false), 1);
+    expect(padOnView(s, v('ABCD', 1, true), 1).lockedIn).toBe(true);
+    expect(padOnView(INITIAL_PAD, v('ABCD', 1, true), 1).lockedIn).toBe(true);
+  });
+  it('submitted:false clears the lock only after a reconnect', () => {
+    const s = padOnSubmit(padOnView(INITIAL_PAD, v('ABCD', 1, false), 1), true, 1);
+    expect(padOnView(s, v('ABCD', 1, false), 1).lockedIn).toBe(true);
+    expect(padOnView(s, v('ABCD', 1, false), 2).lockedIn).toBe(false);
   });
   it('computes the value, null when empty', () => {
     expect(padValue('')).toBeNull();

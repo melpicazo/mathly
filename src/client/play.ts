@@ -1,7 +1,7 @@
 import type { ClientMsg, PlayerView, ServerMsg } from '../shared/protocol.js';
 import { ServerClock } from './clock.js';
 import { connectSocket, el, type Connection } from './dom.js';
-import { padAppend, padBackspace, padValue } from './pad.js';
+import { INITIAL_PAD, padAppend, padBackspace, padOnSubmit, padOnView, padValue, type PadState } from './pad.js';
 
 const STORAGE_KEY = 'mathly.player';
 
@@ -16,9 +16,8 @@ let view: PlayerView | null = null;
 let intervalId = 0;
 
 // Pad state, kept across re-renders within one round's answer phase.
-let digits = '';
-let padRound = -1;
-let lockedIn = false;
+let pad: PadState = INITIAL_PAD;
+let epoch = 0; // increments on every socket open
 
 interface Creds {
   code: string;
@@ -46,14 +45,15 @@ function clearCreds(): void {
   }
 }
 
-function send(msg: ClientMsg): void {
-  conn?.send(msg);
+function send(msg: ClientMsg): boolean {
+  return conn?.send(msg) ?? false;
 }
 
 function connect(): void {
   conn = connectSocket({
     onOpen() {
       connected = true;
+      epoch++;
       const creds = loadCreds();
       if (creds) {
         resuming = true;
@@ -77,6 +77,7 @@ function onMessage(msg: ServerMsg): void {
   switch (msg.t) {
     case 'playerWelcome':
       resuming = false;
+      pad = INITIAL_PAD;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ code: msg.code, playerToken: msg.playerToken }));
       } catch {
@@ -93,6 +94,7 @@ function onMessage(msg: ServerMsg): void {
       if (resuming) {
         resuming = false;
         clearCreds();
+        pad = INITIAL_PAD;
         view = null;
         render();
       }
@@ -101,6 +103,7 @@ function onMessage(msg: ServerMsg): void {
     case 'closed':
       resuming = false;
       clearCreds();
+      pad = INITIAL_PAD;
       view = null;
       render();
       return;
@@ -232,11 +235,7 @@ function renderScroll(v: PlayerView): void {
 }
 
 function renderAnswer(v: PlayerView): void {
-  if (v.round !== padRound) {
-    padRound = v.round;
-    digits = '';
-    lockedIn = false;
-  }
+  pad = padOnView(pad, v, epoch);
   if (v.out) return outScreen(v);
   const deadline = v.deadline ?? 0;
   const count = el('p', 'countdown');
@@ -248,7 +247,7 @@ function renderAnswer(v: PlayerView): void {
       if (pad) pad.replaceWith(el('p', 'status pad-area', "Time's up"));
     }
   };
-  if (v.submitted || lockedIn) {
+  if (pad.lockedIn) {
     root.replaceChildren(
       section(el('p', 'label', `Round ${v.round}`), el('p', 'headline', 'Locked in'), count, scoreLine(v)),
     );
@@ -257,8 +256,8 @@ function renderAnswer(v: PlayerView): void {
     const area = el('div', 'pad-area');
     const keys = el('div', 'pad');
     const refresh = (): void => {
-      display.textContent = digits === '' ? '—' : digits;
-      submit.disabled = v.paused || digits === '';
+      display.textContent = pad.digits === '' ? '—' : pad.digits;
+      submit.disabled = v.paused || pad.digits === '';
     };
     const key = (label: string, onClick: () => void, cls = 'key'): HTMLButtonElement => {
       const b = el('button', cls, label);
@@ -270,18 +269,17 @@ function renderAnswer(v: PlayerView): void {
     const submit = el('button', 'key submit', 'Submit');
     submit.type = 'button';
     submit.addEventListener('click', () => {
-      const value = padValue(digits);
+      const value = padValue(pad.digits);
       if (value === null || v.paused) return;
-      send({ t: 'play:guess', value });
-      lockedIn = true;
+      pad = padOnSubmit(pad, send({ t: 'play:guess', value }), epoch);
       render();
     });
     for (const d of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) {
-      keys.append(key(d, () => { digits = padAppend(digits, d); refresh(); }));
+      keys.append(key(d, () => { pad = { ...pad, digits: padAppend(pad.digits, d) }; refresh(); }));
     }
     keys.append(
-      key('⌫', () => { digits = padBackspace(digits); refresh(); }, 'key back'),
-      key('0', () => { digits = padAppend(digits, '0'); refresh(); }),
+      key('⌫', () => { pad = { ...pad, digits: padBackspace(pad.digits) }; refresh(); }, 'key back'),
+      key('0', () => { pad = { ...pad, digits: padAppend(pad.digits, '0') }; refresh(); }),
       submit,
     );
     area.append(keys);

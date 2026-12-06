@@ -12,7 +12,8 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 export interface Connection {
-  send(msg: unknown): void;
+  /** Returns false when the socket is not open and the message was dropped. */
+  send(msg: unknown): boolean;
 }
 
 /** Opens /ws and reconnects 1 s after every close. */
@@ -45,7 +46,9 @@ export function connectSocket(handlers: {
   open();
   return {
     send(msg) {
-      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+      if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+      ws.send(JSON.stringify(msg));
+      return true;
     },
   };
 }

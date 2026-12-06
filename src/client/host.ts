@@ -1,6 +1,7 @@
 import type { ClientMsg, HostView, ServerMsg } from '../shared/protocol.js';
 import { VIEWPORT_SLOTS } from '../game/difficulty.js';
 import { ServerClock } from './clock.js';
+import { formatResultRow } from './results.js';
 import { tokenSlot } from './scroll.js';
 
 const STORAGE_KEY = 'mathly.host';
@@ -267,25 +268,23 @@ function renderAnswer(v: HostView): void {
   if (!v.paused) intervalId = window.setInterval(tick, 250);
 }
 
-function fmt(n: number | null): string {
-  return n === null ? '—' : String(n);
-}
-
 function renderResults(v: HostView): void {
   const r = v.results;
   if (!r) return;
   const table = el('table', 'results');
   const head = el('tr');
-  for (const h of ['Player', 'Guess', 'Damage', 'Score']) head.append(el('th', undefined, h));
+  for (const h of ['Player', 'Guess', 'Damage', 'Score', '']) head.append(el('th', undefined, h));
   table.append(head);
   const rows = [...r.rows].sort((a, b) => b.score - a.score);
   for (const row of rows) {
-    const tr = el('tr', row.eliminated ? 'out' : 'alive');
+    const f = formatResultRow(row);
+    const tr = el('tr', f.eliminated ? 'result-row is-eliminated' : 'result-row');
     tr.append(
-      el('td', 'name', row.name),
-      el('td', 'guess', fmt(row.guess)),
-      el('td', 'damage', fmt(row.damage)),
-      el('td', 'score', row.eliminated ? 'Out' : String(row.score)),
+      el('td', 'name', f.name),
+      el('td', 'guess', f.guess),
+      el('td', 'damage', f.damage),
+      el('td', 'score', f.score),
+      el('td', 'status', f.eliminated ? 'Eliminated' : ''),
     );
     table.append(tr);
   }

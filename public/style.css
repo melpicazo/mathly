@@ -160,6 +160,6 @@ body {
 .host .results th { color: var(--muted); font-size: var(--text-sm); text-transform: uppercase; text-align: left; }
 .host .results th, .host .results td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); text-align: left; }
 .host .results td:not(.name) { font-family: var(--font-display); }
-.host .results tr.out { color: var(--danger); }
+.host .results tr.is-eliminated { color: var(--danger); }
 
 .host .winner { font-size: var(--text-xl); font-weight: 700; color: var(--accent); }

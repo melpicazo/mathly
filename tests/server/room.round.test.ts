@@ -63,11 +63,20 @@ describe('room rounds', () => {
     for (const id of ids) {
       for (const m of players.get(id)!) {
         const keys = keysOf(m);
-        for (const bad of ['scroll', 'tokens', 'result', 'results', 'winners']) {
+        for (const bad of ['scroll', 'tokens', 'result', 'results', 'winners', 'answer']) {
           expect(keys).not.toContain(bad);
         }
       }
     }
+  });
+
+  it('host view never contains a player token', () => {
+    const { host, tokens } = setup(2);
+    vi.advanceTimersByTime(12_000);
+    vi.advanceTimersByTime(20_000);
+    const text = JSON.stringify(host);
+    expect(host.length).toBeGreaterThan(3);
+    for (const tok of tokens.values()) expect(text).not.toContain(tok);
   });
 
   it('answer window is 20 s', () => {

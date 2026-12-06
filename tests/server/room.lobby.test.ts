@@ -91,7 +91,10 @@ describe('room lobby', () => {
     const [id] = joinN(1);
     room.detachPlayer(id!);
     expect(last(host, 'host').players).toHaveLength(0);
-    expect(room.resumePlayer(tokens.get(id!)!, () => {}).ok).toBe(false);
+    expect(room.resumePlayer(tokens.get(id!)!, () => {})).toEqual({
+      ok: false,
+      reason: 'You left the lobby — join again',
+    });
     expect(room.join('P1', () => {}).ok).toBe(true);
   });
 

@@ -122,6 +122,19 @@ describe('server', () => {
     expect((await h.next('refused')).reason).toBe('Unknown room code');
   });
 
+  it('a player who dropped in the lobby is told to join again', async () => {
+    srv = await createServer(0);
+    const { code } = await hostRoom();
+    const p = await connect();
+    p.send({ t: 'play:join', code, name: 'Ann' });
+    const { playerToken } = await p.next('playerWelcome');
+    p.ws.terminate();
+    await new Promise((r) => setTimeout(r, 100));
+    const p2 = await connect();
+    p2.send({ t: 'play:resume', code, playerToken });
+    expect((await p2.next('refused')).reason).toBe('You left the lobby — join again');
+  });
+
   it('host can resume and newRoom is refused outside winner', async () => {
     srv = await createServer(0);
     const { host, code, hostToken } = await hostRoom();
@@ -170,5 +183,21 @@ describe('server', () => {
     await p.next('closed');
     p.send({ t: 'play:join', code: w.code, name: 'Ann' });
     expect((await p.next('playerWelcome')).code).toBe(w.code);
+  });
+});
+
+describe('heartbeat', () => {
+  it('terminates a socket that never pongs', async () => {
+    srv = await createServer(0, undefined, { heartbeatMs: 50 });
+    const ws = new WebSocket(base().replace('http', 'ws') + '/ws', { autoPong: false });
+    socks.push(ws);
+    await new Promise<void>((res, rej) => {
+      ws.once('open', () => res());
+      ws.once('error', rej);
+    });
+    await new Promise<void>((res, rej) => {
+      ws.once('close', () => res());
+      setTimeout(() => rej(new Error('not terminated')), 2000);
+    });
   });
 });

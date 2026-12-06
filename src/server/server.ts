@@ -93,13 +93,28 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<v
 export async function createServer(
   port: number,
   registry: RoomRegistry = new RoomRegistry(),
+  opts: { heartbeatMs?: number } = {},
 ): Promise<{ url: string; close(): Promise<void> }> {
   const http = createHttpServer((req, res) => {
     void serveStatic(req, res);
   });
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 });
 
+  const alive = new WeakSet<WebSocket>();
+  const heartbeat = setInterval(() => {
+    for (const c of wss.clients) {
+      if (!alive.has(c)) {
+        c.terminate();
+        continue;
+      }
+      alive.delete(c);
+      c.ping();
+    }
+  }, opts.heartbeatMs ?? 20_000);
+
   wss.on('connection', (ws: WebSocket) => {
+    alive.add(ws);
+    ws.on('pong', () => alive.add(ws));
     const send: Send = (msg: ServerMsg) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
     };
@@ -224,6 +239,7 @@ export async function createServer(
     url: `http://localhost:${actual}`,
     close: () =>
       new Promise<void>((resolve) => {
+        clearInterval(heartbeat);
         for (const c of wss.clients) c.terminate();
         registry.closeAll();
         wss.close(() => {

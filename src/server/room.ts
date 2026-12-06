@@ -178,7 +178,7 @@ export class Room {
         return { ok: true, playerId: p.id };
       }
     }
-    return { ok: false, reason: 'Unknown room code' };
+    return { ok: false, reason: 'You left the lobby — join again' };
   }
 
   detachPlayer(playerId: string, send?: Send): void {
@@ -331,12 +331,13 @@ export function hostView(room: Room, now: number): HostView {
     view.scroll = {
       tokens: equationTokens(room.equation),
       secondsPerSlot: secondsPerSlot(room.round),
-      startedAt: room.scrollStartedAt,
+      startedAt: room.paused ? now - room.frozenElapsed : room.scrollStartedAt,
       elapsedMs: room.paused ? room.frozenElapsed : now - room.scrollStartedAt,
     };
   }
   if (room.phase === 'answer') {
-    view.answer = { deadline: room.answerDeadline, lockedCount: room.guesses.size };
+    const deadline = room.paused ? now + room.frozenRemaining : room.answerDeadline;
+    view.answer = { deadline, lockedCount: room.guesses.size };
   }
   if (room.phase === 'results' || room.phase === 'winner') {
     view.results = {
@@ -367,7 +368,7 @@ export function playerView(room: Room, playerId: string, now: number): PlayerVie
     out: p.out,
   };
   if (room.phase === 'answer' && !p.out) {
-    view.deadline = room.answerDeadline;
+    view.deadline = room.paused ? now + room.frozenRemaining : room.answerDeadline;
     view.submitted = room.guesses.has(playerId);
   }
   if (room.phase === 'results' || room.phase === 'winner') {

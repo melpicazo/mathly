@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Equation } from '../../src/game/equation.js';
 import type { ServerMsg } from '../../src/shared/protocol.js';
+import { hostView } from '../../src/server/room.js';
 import { last, makeRoom } from './helpers.js';
 
 beforeEach(() => {
@@ -164,6 +165,34 @@ function lobbyOf2() {
 }
 
 describe('player resume', () => {
+  it('paused answer: a re-attached player sees the frozen remaining time', () => {
+    const { room, tokens, ids } = setup(2);
+    vi.advanceTimersByTime(14_000); // 2 s into the answer window
+    room.detachHost();
+    const remaining = 20_000 - 2_000;
+    vi.advanceTimersByTime(30_000);
+    room.detachPlayer(ids[0]!);
+    const msgs: ServerMsg[] = [];
+    room.resumePlayer(tokens.get(ids[0]!)!, (m) => msgs.push(m));
+    const v = last(msgs, 'player');
+    expect(v.paused).toBe(true);
+    expect(v.deadline! - v.serverNow).toBe(remaining);
+    const h: ServerMsg[] = [];
+    room.attachHost((m) => h.push(m));
+    expect(last(h, 'host').answer!.deadline - last(h, 'host').serverNow).toBe(remaining);
+  });
+
+  it('paused scroll: host scroll startedAt tracks frozen elapsed', () => {
+    const { room } = setup(2);
+    vi.advanceTimersByTime(5_000);
+    room.detachHost();
+    vi.advanceTimersByTime(3_000);
+    // peek at the view a host would be sent while paused
+    // (attachHost unpauses, so use hostView directly)
+    const v = hostView(room, Date.now());
+    expect(v.scroll!.startedAt).toBe(Date.now() - 5_000);
+  });
+
   it('keeps seat and remaining time', () => {
     const { room, tokens, ids } = setup(2);
     vi.advanceTimersByTime(15_000);

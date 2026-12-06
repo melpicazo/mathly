@@ -184,6 +184,15 @@ function renderLobby(v: HostView): void {
     section(
       el('p', 'label', 'Join at'),
       el('p', 'join-url', `${location.origin}/play`),
+      ...(['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname)
+        ? [
+            el(
+              'p',
+              'join-hint',
+              "Phones can't reach localhost — open this page using your computer's network address (see the server log).",
+            ),
+          ]
+        : []),
       el('p', 'label', 'Room code'),
       el('p', 'room-code', v.code),
       el('p', 'label', `Players (${v.players.length})`),
@@ -272,7 +281,7 @@ function renderResults(v: HostView): void {
       el('p', 'label', `Round ${v.round} answer`),
       el('p', 'answer', String(r.answer)),
       table,
-      button('Next round', () => send({ t: 'host:advance' })),
+      button('Continue', () => send({ t: 'host:advance' })),
     ),
   );
 }

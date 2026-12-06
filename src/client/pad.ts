@@ -45,6 +45,11 @@ export function padOnView(
   return s;
 }
 
+/** A welcome for the room already on screen (a resume) keeps the pad. */
+export function padOnWelcome(s: PadState, code: string): PadState {
+  return code === s.room ? s : INITIAL_PAD;
+}
+
 /** Records a submit; a dropped send (sent === false) locks nothing. */
 export function padOnSubmit(s: PadState, sent: boolean, epoch: number): PadState {
   return sent ? { ...s, lockedIn: true, lockedEpoch: epoch } : s;

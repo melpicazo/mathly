@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_PAD, MAX_DIGITS, padAppend, padBackspace, padOnSubmit, padOnView, padValue } from '../../src/client/pad.js';
+import { INITIAL_PAD, MAX_DIGITS, padAppend, padBackspace, padOnSubmit, padOnView, padOnWelcome, padValue } from '../../src/client/pad.js';
 
 describe('pad', () => {
   it('appends digits up to the maximum', () => {
@@ -43,6 +43,17 @@ describe('pad', () => {
     const s = padOnSubmit(padOnView(INITIAL_PAD, v('ABCD', 1, false), 1), true, 1);
     expect(padOnView(s, v('ABCD', 1, false), 1).lockedIn).toBe(true);
     expect(padOnView(s, v('ABCD', 1, false), 2).lockedIn).toBe(false);
+  });
+  it('view -> welcome -> type -> view keeps typed digits (mid-answer reconnect)', () => {
+    let s = padOnView(INITIAL_PAD, v('ABCD', 2, false), 1);
+    s = padOnWelcome(s, 'ABCD');
+    s = { ...s, digits: padAppend(s.digits, '7') };
+    s = padOnView(s, v('ABCD', 2, false), 1);
+    expect(s.digits).toBe('7');
+  });
+  it('a welcome for a different room resets the pad', () => {
+    const s = { ...padOnView(INITIAL_PAD, v('ABCD', 2, false), 1), digits: '7' };
+    expect(padOnWelcome(s, 'WXYZ')).toEqual(INITIAL_PAD);
   });
   it('computes the value, null when empty', () => {
     expect(padValue('')).toBeNull();

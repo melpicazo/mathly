@@ -1,7 +1,7 @@
 import type { ClientMsg, PlayerView, ServerMsg } from '../shared/protocol.js';
 import { ServerClock } from './clock.js';
 import { connectSocket, el, type Connection } from './dom.js';
-import { INITIAL_PAD, padAppend, padBackspace, padOnSubmit, padOnView, padValue, type PadState } from './pad.js';
+import { INITIAL_PAD, padAppend, padBackspace, padOnSubmit, padOnView, padOnWelcome, padValue, type PadState } from './pad.js';
 
 const STORAGE_KEY = 'mathly.player';
 
@@ -14,6 +14,7 @@ let connected = false;
 let resuming = false;
 let view: PlayerView | null = null;
 let intervalId = 0;
+let prefillCode = ''; // code of a refused resume, offered back in the join form
 
 // Pad state, kept across re-renders within one round's answer phase.
 let pad: PadState = INITIAL_PAD;
@@ -77,7 +78,7 @@ function onMessage(msg: ServerMsg): void {
   switch (msg.t) {
     case 'playerWelcome':
       resuming = false;
-      pad = INITIAL_PAD;
+      pad = padOnWelcome(pad, msg.code);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ code: msg.code, playerToken: msg.playerToken }));
       } catch {
@@ -93,12 +94,14 @@ function onMessage(msg: ServerMsg): void {
     case 'refused':
       if (resuming) {
         resuming = false;
+        prefillCode = loadCreds()?.code ?? '';
         clearCreds();
         pad = INITIAL_PAD;
         view = null;
         render();
       }
       showJoinError(msg.reason);
+      prefillCode = '';
       return;
     case 'closed':
       resuming = false;
@@ -176,6 +179,7 @@ function renderJoin(): void {
   code.addEventListener('input', () => {
     code.value = code.value.toUpperCase();
   });
+  code.value = prefillCode;
   codeLabel.append(code);
   const nameLabel = el('label', 'label', 'Your name');
   const name = el('input', 'field');
@@ -243,8 +247,8 @@ function renderAnswer(v: PlayerView): void {
     const secs = Math.max(0, Math.ceil((deadline - clock.now()) / 1000));
     count.textContent = String(secs);
     if (secs === 0) {
-      const pad = root.querySelector('.pad-area');
-      if (pad) pad.replaceWith(el('p', 'status pad-area', "Time's up"));
+      const area = root.querySelector('.pad-area');
+      if (area) area.replaceWith(el('p', 'status pad-area', "Time's up"));
     }
   };
   if (pad.lockedIn) {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildEquation, equationTokens, prefixes, type Equation } from '../../src/game/equation.js';
-import { targetNumbers } from '../../src/game/difficulty.js';
+import { maxTotal, targetNumbers } from '../../src/game/difficulty.js';
 import { mulberry32 } from '../../src/game/rand.js';
 
 function forAll(fn: (eq: Equation, round: number) => void) {
@@ -12,12 +12,31 @@ function forAll(fn: (eq: Equation, round: number) => void) {
 }
 
 describe('buildEquation', () => {
-  test('every prefix is an integer 0–100', () => {
+  test('every prefix is an integer 0–110', () => {
     forAll((eq) => {
       const p = prefixes(eq);
-      expect(p.every((x) => Number.isInteger(x) && x >= 0 && x <= 100)).toBe(true);
+      expect(p.every((x) => Number.isInteger(x) && x >= 0 && x <= 110)).toBe(true);
       expect(p.at(-1)).toBe(eq.answer);
     });
+  });
+  test('every prefix stays within the round\'s running-total cap', () => {
+    forAll((eq, round) => {
+      expect(Math.max(...prefixes(eq))).toBeLessThanOrEqual(maxTotal(round));
+    });
+  });
+  test('× and ÷ stay inside the 12×12 times table', () => {
+    forAll((eq) => {
+      const p = prefixes(eq);
+      eq.ops.forEach((op, i) => {
+        if (op === '×') expect(p[i]).toBeLessThanOrEqual(12);
+        if (op === '÷') expect(p[i] / eq.numbers[i + 1]).toBeLessThanOrEqual(12);
+      });
+    });
+  });
+  test('late rounds can climb past 100', () => {
+    let peak = 0;
+    for (let seed = 1; seed <= 500; seed++) peak = Math.max(peak, ...prefixes(buildEquation(20, mulberry32(seed))));
+    expect(peak).toBeGreaterThan(100);
   });
   test('division is exact with divisor ≥ 2', () => {
     forAll((eq) => {

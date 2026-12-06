@@ -1,4 +1,4 @@
-import { opWeights, targetNumbers } from './difficulty.js';
+import { maxTotal, opWeights, targetNumbers } from './difficulty.js';
 import type { Rand } from './rand.js';
 
 export type Op = '+' | '−' | '×' | '÷';
@@ -12,6 +12,8 @@ const OP_ORDER: Op[] = ['+', '−', '×', '÷'];
 const MAX_ATTEMPTS = 20;
 /** Every number in an equation is a single digit. */
 const MAX_TERM = 9;
+/** × and ÷ stay inside the 12×12 times table. */
+const TABLE = 12;
 
 function range(lo: number, hi: number): number[] {
   const out: number[] = [];
@@ -19,16 +21,16 @@ function range(lo: number, hi: number): number[] {
   return out;
 }
 
-function legalOperands(op: Op, total: number): number[] {
+function legalOperands(op: Op, total: number, cap: number): number[] {
   switch (op) {
     case '+':
-      return range(1, Math.min(MAX_TERM, 100 - total));
+      return range(1, Math.min(MAX_TERM, cap - total));
     case '−':
       return range(1, Math.min(MAX_TERM, total));
     case '×':
-      return total >= 1 ? range(2, Math.min(MAX_TERM, Math.floor(100 / total))) : [];
+      return total >= 1 && total <= TABLE ? range(2, Math.min(MAX_TERM, Math.floor(cap / total))) : [];
     case '÷':
-      return total >= 2 ? range(2, Math.min(MAX_TERM, total)).filter((d) => total % d === 0) : [];
+      return total >= 2 ? range(2, Math.min(MAX_TERM, total)).filter((d) => total % d === 0 && total / d <= TABLE) : [];
   }
 }
 
@@ -66,7 +68,7 @@ function attempt(target: number, round: number, rand: Rand): Equation {
           break;
         }
       }
-      const list = legalOperands(avail[idx], total);
+      const list = legalOperands(avail[idx], total, maxTotal(round));
       if (list.length > 0) {
         chosen = avail[idx];
         operands = list;

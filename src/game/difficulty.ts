@@ -9,12 +9,22 @@ export const HOST_GRACE_MS = 120_000;
 export const LOBBY_IDLE_MS = 1_800_000;
 export const WINNER_IDLE_MS = 600_000;
 
+/** Most numbers an equation ever has. */
+export const MAX_NUMBERS = 10;
+/** Seconds for one token to cross one slot on round 1. */
+export const ROUND1_SECONDS_PER_SLOT = 1.0;
+
 export function targetNumbers(round: number): number {
-  return Math.min(3 + round, 12);
+  return Math.min(3 + round, MAX_NUMBERS);
+}
+
+/** Highest the running total may reach: 20 on round 1, +10 per round, up to 110. */
+export function maxTotal(round: number): number {
+  return Math.min(20 + 10 * (round - 1), 110);
 }
 
 export function secondsPerSlot(round: number): number {
-  return Math.max(1.2 * 0.85 ** (round - 1), 0.4);
+  return Math.max(ROUND1_SECONDS_PER_SLOT * 0.85 ** (round - 1), 0.4);
 }
 
 export function opWeights(round: number): Record<Op, number> {

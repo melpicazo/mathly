@@ -1,5 +1,17 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Mathly</title></head>
-<body><script type="module" src="/assets/play.js"></script></body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mathly</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="play" data-phase="connecting">
+  <header class="topbar">
+    <h1 class="brand">Mathly</h1>
+    <div id="banner" class="banner" role="status" hidden></div>
+  </header>
+  <main id="root" class="stage"></main>
+  <script type="module" src="/assets/play.js"></script>
+</body>
 </html>

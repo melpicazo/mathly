@@ -1,6 +1,7 @@
 import type { ClientMsg, HostView, ServerMsg } from '../shared/protocol.js';
 import { VIEWPORT_SLOTS } from '../game/difficulty.js';
 import { ServerClock } from './clock.js';
+import { connectSocket, el, type Connection } from './dom.js';
 import { formatResultRow } from './results.js';
 import { tokenSlot } from './scroll.js';
 
@@ -11,7 +12,7 @@ const root = document.getElementById('root') as HTMLElement;
 const banner = document.getElementById('banner') as HTMLElement;
 const notice = document.getElementById('notice') as HTMLElement;
 
-let ws: WebSocket | null = null;
+let conn: Connection | null = null;
 let connected = false;
 let resuming = false;
 let view: HostView | null = null;
@@ -46,7 +47,7 @@ function clearCreds(): void {
 }
 
 function send(msg: ClientMsg): void {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  conn?.send(msg);
 }
 
 function createRoom(): void {
@@ -56,34 +57,23 @@ function createRoom(): void {
 }
 
 function connect(): void {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const sock = new WebSocket(`${proto}://${location.host}/ws`);
-  ws = sock;
-  sock.addEventListener('open', () => {
-    connected = true;
-    updateBanner();
-    const creds = loadCreds();
-    if (creds) {
-      resuming = true;
-      send({ t: 'host:resume', code: creds.code, hostToken: creds.hostToken });
-    } else {
-      createRoom();
-    }
-  });
-  sock.addEventListener('message', (ev) => {
-    let msg: ServerMsg;
-    try {
-      msg = JSON.parse(String(ev.data)) as ServerMsg;
-    } catch {
-      return;
-    }
-    onMessage(msg);
-  });
-  sock.addEventListener('close', () => {
-    if (ws !== sock) return;
-    connected = false;
-    updateBanner();
-    setTimeout(connect, 1000);
+  conn = connectSocket({
+    onOpen() {
+      connected = true;
+      updateBanner();
+      const creds = loadCreds();
+      if (creds) {
+        resuming = true;
+        send({ t: 'host:resume', code: creds.code, hostToken: creds.hostToken });
+      } else {
+        createRoom();
+      }
+    },
+    onMessage,
+    onClose() {
+      connected = false;
+      updateBanner();
+    },
   });
 }
 
@@ -141,17 +131,6 @@ function stopTimers(): void {
   rafId = 0;
   clearInterval(intervalId);
   intervalId = 0;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  cls?: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
 }
 
 function button(label: string, onClick: () => void, disabled = false): HTMLButtonElement {

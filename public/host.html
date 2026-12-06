@@ -1,5 +1,18 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Mathly Host</title></head>
-<body><script type="module" src="/assets/host.js"></script></body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mathly</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="host" data-phase="connecting">
+  <header class="topbar">
+    <h1 class="brand">Mathly</h1>
+    <div id="banner" class="banner" role="status" hidden></div>
+  </header>
+  <div id="notice" class="notice" role="alert" hidden></div>
+  <main id="root" class="stage"></main>
+  <script type="module" src="/assets/host.js"></script>
+</body>
 </html>

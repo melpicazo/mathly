@@ -1,0 +1,165 @@
+/* Theme variables: swap these (and the rules below) to re-theme without touching TS. */
+:root {
+  --bg: #11151c;
+  --surface: #1b222d;
+  --fg: #f2f5f9;
+  --muted: #8d9bb0;
+  --accent: #4cc9f0;
+  --accent-fg: #07222c;
+  --danger: #ff5d73;
+  --border: #2d3748;
+
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 2rem;
+  --space-5: 3rem;
+  --radius: 0.75rem;
+
+  --text-sm: 1.25rem;
+  --text-md: 2rem;
+  --text-lg: 3rem;
+  --text-xl: 6rem;
+  --text-code: 9rem;
+  --text-token: 5rem;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+}
+
+/* ---- Host (TV) ---- */
+.host { display: flex; flex-direction: column; min-height: 100vh; }
+
+.host .topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+}
+.host .brand { margin: 0; font-family: var(--font-display); font-size: var(--text-md); color: var(--accent); }
+.host .banner {
+  background: var(--danger);
+  color: var(--bg);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-weight: 700;
+}
+.host .notice {
+  align-self: center;
+  background: var(--surface);
+  border: 2px solid var(--danger);
+  color: var(--fg);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.host [hidden] { display: none; }
+
+.host .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
+.host .screen { width: 100%; max-width: 90rem; text-align: center; }
+.host .screen p { margin: var(--space-2) 0; }
+.host .status { color: var(--muted); }
+
+.host .label { color: var(--muted); font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.15em; }
+.host .join-url { font-size: var(--text-lg); font-family: var(--font-display); }
+.host .room-code {
+  font-family: var(--font-display);
+  font-size: var(--text-code);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.host .player-list, .host .winner-list {
+  list-style: none;
+  margin: var(--space-3) 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  justify-content: center;
+}
+.host .player {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-md);
+}
+.host .player.offline { opacity: 0.45; }
+
+.host .action {
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-5);
+  cursor: pointer;
+}
+.host .action:disabled { background: var(--surface); color: var(--muted); cursor: not-allowed; }
+
+.host .round { font-size: var(--text-lg); font-weight: 700; }
+.host .alive { color: var(--muted); font-size: var(--text-md); }
+
+.host .viewport {
+  position: relative;
+  width: 100%;
+  height: 10rem;
+  margin-top: var(--space-4);
+  overflow: hidden;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+}
+.host .token {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: var(--text-token);
+  font-weight: 700;
+  will-change: left;
+}
+
+.host .countdown {
+  font-family: var(--font-display);
+  font-size: var(--text-code);
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1.1;
+}
+.host .locked { color: var(--muted); font-size: var(--text-lg); }
+
+.host .answer { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; color: var(--accent); }
+
+.host .results {
+  width: 100%;
+  margin: var(--space-3) 0 var(--space-4);
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+.host .results th { color: var(--muted); font-size: var(--text-sm); text-transform: uppercase; text-align: left; }
+.host .results th, .host .results td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); text-align: left; }
+.host .results td:not(.name) { font-family: var(--font-display); }
+.host .results tr.out { color: var(--danger); }
+
+.host .winner { font-size: var(--text-xl); font-weight: 700; color: var(--accent); }

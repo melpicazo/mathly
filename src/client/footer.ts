@@ -1,5 +1,5 @@
 export function copyrightText(year: number): string {
-  return `© ${year} Meijo Industries Ltd`;
+  return `© ${year} Meijo Industries Inc`;
 }
 
 /** Fill the page footer with the copyright line for the current year. */

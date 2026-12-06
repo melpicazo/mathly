@@ -17,3 +17,8 @@ export function formatResultRow(row: ResultRow & { name: string }): FormattedRow
     eliminated: row.eliminated,
   };
 }
+
+/** The round's equation with its answer, e.g. "6 + 2 − 1 − 1 = 6". */
+export function formatEquation(tokens: string[], answer: number): string {
+  return `${tokens.join(' ')} = ${answer}`;
+}

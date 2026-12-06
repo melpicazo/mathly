@@ -2,6 +2,7 @@ import type { ClientMsg, PlayerView, ServerMsg } from '../shared/protocol.js';
 import { ServerClock } from './clock.js';
 import { connectSocket, el, type Connection } from './dom.js';
 import { renderFooter } from './footer.js';
+import { formatEquation } from './results.js';
 import { INITIAL_PAD, padAppend, padBackspace, padOnSubmit, padOnView, padOnWelcome, padValue, type PadState } from './pad.js';
 
 const STORAGE_KEY = 'mathly.player';
@@ -298,11 +299,22 @@ function renderAnswer(v: PlayerView): void {
   if (!v.paused) intervalId = window.setInterval(tick, 250);
 }
 
+function equationLine(v: PlayerView, answer: number): HTMLElement[] {
+  return v.equation ? [el('p', 'equation', formatEquation(v.equation, answer))] : [];
+}
+
 function renderResults(v: PlayerView): void {
   const r = v.result;
   if (!r) {
-    if (v.out) return outScreen(v);
-    root.replaceChildren(section(el('p', 'label', `Round ${v.round}`), el('p', 'status', 'Look at the TV')));
+    // Knocked out in an earlier round: no row this round, but still show what was asked.
+    root.replaceChildren(
+      section(
+        el('p', 'label', `Round ${v.round}`),
+        ...(v.out ? [el('p', 'headline out', "You're out"), scoreLine(v)] : []),
+        ...(v.equation ? [el('p', 'equation', v.equation.join(' '))] : []),
+        el('p', 'status', 'Look at the TV'),
+      ),
+    );
     return;
   }
   const rows = el('dl', 'facts');
@@ -317,6 +329,7 @@ function renderResults(v: PlayerView): void {
     section(
       el('p', 'label', `Round ${v.round}`),
       el('p', r.out ? 'headline out' : 'headline', r.out ? "You're out" : 'Still in'),
+      ...equationLine(v, r.answer),
       rows,
     ),
   );

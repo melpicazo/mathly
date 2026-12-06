@@ -30,7 +30,7 @@ export interface HostView {
   alive: number;
   scroll?: { tokens: string[]; secondsPerSlot: number; startedAt: number; elapsedMs: number };
   answer?: { deadline: number; lockedCount: number };
-  results?: { answer: number; rows: (ResultRow & { name: string })[] };
+  results?: { answer: number; equation: string[]; rows: (ResultRow & { name: string })[] };
   winners?: string[]; // names
 }
 
@@ -48,6 +48,7 @@ export interface PlayerView {
   deadline?: number; // answer phase only
   submitted?: boolean; // answer phase only
   result?: { guess: number | null; answer: number; damage: number | null; score: number; out: boolean }; // results/winner only
+  equation?: string[]; // results/winner only: the round's tokens, shown once the round is over
   winners?: string[];
 }
 

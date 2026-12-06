@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// The fixed test equation has 5 tokens, so round 1 scrolls for (5 + 7) × 1.0 s = 12 s.
 import type { Equation } from '../../src/game/equation.js';
 import type { ServerMsg } from '../../src/shared/protocol.js';
 import { last, makeRoom } from './helpers.js';
@@ -11,7 +12,7 @@ afterEach(() => {
 });
 
 function fixed(): () => Equation {
-  return () => ({ numbers: [10, 5], ops: ['+'], answer: 15 });
+  return () => ({ numbers: [10, 6, 1], ops: ['+', '−'], answer: 15 });
 }
 
 function setup(n: number) {
@@ -36,6 +37,23 @@ function keysOf(v: unknown, out: string[] = []): string[] {
 }
 
 describe('room rounds', () => {
+  it('results show the round equation on the TV and every phone', () => {
+    const { host, players, ids, room } = setup(3);
+    toAnswer();
+    room.submit(ids[0]!, 15);
+    room.submit(ids[1]!, 15);
+    toResults(); // ids[2] blank → out
+    expect(last(host, 'host').results!.equation).toEqual(['10', '+', '6', '−', '1']);
+    for (const id of ids) expect(last(players.get(id)!, 'player').equation).toEqual(['10', '+', '6', '−', '1']);
+    // round 2: the player knocked out in round 1 still sees the new equation
+    room.advance('host-token');
+    vi.advanceTimersByTime(12_000);
+    room.submit(ids[0]!, 15);
+    room.submit(ids[1]!, 15);
+    expect(last(players.get(ids[2]!)!, 'player').equation).toEqual(['10', '+', '6', '−', '1']);
+    expect(last(players.get(ids[2]!)!, 'player').result).toBeUndefined();
+  });
+
   it('answer window ends as soon as every player still in has locked in', () => {
     const { room, ids } = setup(3);
     toAnswer();
@@ -75,8 +93,8 @@ describe('room rounds', () => {
   it('host scroll view has the script', () => {
     const { host } = setup(2);
     const s = last(host, 'host').scroll!;
-    expect(s.tokens).toEqual(['10', '+', '5']);
-    expect(s.secondsPerSlot).toBe(1.2);
+    expect(s.tokens).toEqual(['10', '+', '6', '−', '1']);
+    expect(s.secondsPerSlot).toBe(1);
     expect(s.startedAt).toBe(0);
   });
 
@@ -91,7 +109,7 @@ describe('room rounds', () => {
     for (const id of ids) {
       for (const m of players.get(id)!) {
         const keys = keysOf(m);
-        for (const bad of ['scroll', 'tokens', 'result', 'results', 'winners', 'answer']) {
+        for (const bad of ['scroll', 'tokens', 'result', 'results', 'winners', 'answer', 'equation']) {
           expect(keys).not.toContain(bad);
         }
       }

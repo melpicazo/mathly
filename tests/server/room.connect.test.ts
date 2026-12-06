@@ -11,7 +11,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const fixed = (): Equation => ({ numbers: [10, 5], ops: ['+'], answer: 15 });
+const fixed = (): Equation => ({ numbers: [10, 6, 1], ops: ['+', '−'], answer: 15 });
 
 function setup(n: number, onClose?: () => void) {
   const ctx = makeRoom({ build: fixed, onClose });

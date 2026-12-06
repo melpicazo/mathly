@@ -348,6 +348,7 @@ export function hostView(room: Room, now: number): HostView {
   if (room.phase === 'results' || room.phase === 'winner') {
     view.results = {
       answer: room.lastAnswer,
+      equation: room.equation ? equationTokens(room.equation) : [],
       rows: room.lastRows.map((r) => ({ ...r, name: room.players.get(r.id)?.name ?? '' })),
     };
   }
@@ -378,6 +379,8 @@ export function playerView(room: Room, playerId: string, now: number): PlayerVie
     view.submitted = room.guesses.has(playerId);
   }
   if (room.phase === 'results' || room.phase === 'winner') {
+    // The round is over, so the equation may now reach phones (spec: Authority and messages).
+    if (room.equation) view.equation = equationTokens(room.equation);
     const row = room.lastRows.find((r) => r.id === playerId);
     if (row) {
       view.result = {

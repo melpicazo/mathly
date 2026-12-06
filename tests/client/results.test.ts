@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatResultRow } from '../../src/client/results.js';
+import { formatEquation, formatResultRow } from '../../src/client/results.js';
 
 const base = { id: 'a', name: 'Ann', guess: 5, damage: 2, score: 40, eliminated: false };
 
@@ -18,5 +18,11 @@ describe('formatResultRow', () => {
     const r = formatResultRow({ ...base, damage: 40, score: 0, eliminated: true });
     expect(r.score).toBe('0');
     expect(r.eliminated).toBe(true);
+  });
+});
+
+describe('formatEquation', () => {
+  it('joins the tokens and appends the answer', () => {
+    expect(formatEquation(['6', '+', '2', '−', '1', '−', '1'], 6)).toBe('6 + 2 − 1 − 1 = 6');
   });
 });

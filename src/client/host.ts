@@ -3,7 +3,7 @@ import { VIEWPORT_SLOTS } from '../game/difficulty.js';
 import { ServerClock } from './clock.js';
 import { connectSocket, el, type Connection } from './dom.js';
 import { renderFooter } from './footer.js';
-import { formatResultRow } from './results.js';
+import { formatEquation, formatResultRow } from './results.js';
 import { tokenSlot } from './scroll.js';
 
 const STORAGE_KEY = 'mathly.host';
@@ -282,6 +282,7 @@ function renderResults(v: HostView): void {
     section(
       el('p', 'label', `Round ${v.round} answer`),
       el('p', 'answer', String(r.answer)),
+      el('p', 'equation', formatEquation(r.equation, r.answer)),
       table,
       button('Continue', () => send({ t: 'host:advance' })),
     ),

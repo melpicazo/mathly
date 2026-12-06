@@ -51,10 +51,11 @@ describe('buildEquation', () => {
       expect(eq.ops.length).toBe(eq.numbers.length - 1);
     });
   });
-  test('first number is 0–20', () => {
+  test('every term is a single digit', () => {
     forAll((eq) => {
       expect(eq.numbers[0]).toBeGreaterThanOrEqual(0);
-      expect(eq.numbers[0]).toBeLessThanOrEqual(20);
+      eq.numbers.forEach((n) => expect(n).toBeLessThanOrEqual(9));
+      eq.numbers.slice(1).forEach((n) => expect(n).toBeGreaterThanOrEqual(1));
     });
   });
   test('same seed gives same equation', () => {

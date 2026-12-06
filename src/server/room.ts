@@ -281,7 +281,13 @@ export class Room {
       return false;
     }
     this.guesses.set(playerId, value);
-    this.broadcast();
+    if (this.guesses.size === this.entrants.length) {
+      // Everyone still in has locked in: close the window now.
+      this.clearTimer();
+      this.resolve();
+    } else {
+      this.broadcast();
+    }
     return true;
   }
 

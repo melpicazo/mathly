@@ -10,6 +10,8 @@ export interface Equation {
 
 const OP_ORDER: Op[] = ['+', '−', '×', '÷'];
 const MAX_ATTEMPTS = 20;
+/** Every number in an equation is a single digit. */
+const MAX_TERM = 9;
 
 function range(lo: number, hi: number): number[] {
   const out: number[] = [];
@@ -20,13 +22,13 @@ function range(lo: number, hi: number): number[] {
 function legalOperands(op: Op, total: number): number[] {
   switch (op) {
     case '+':
-      return range(1, 100 - total);
+      return range(1, Math.min(MAX_TERM, 100 - total));
     case '−':
-      return range(1, total);
+      return range(1, Math.min(MAX_TERM, total));
     case '×':
-      return total >= 1 ? range(2, Math.floor(100 / total)) : [];
+      return total >= 1 ? range(2, Math.min(MAX_TERM, Math.floor(100 / total))) : [];
     case '÷':
-      return total >= 2 ? range(2, total).filter((d) => total % d === 0) : [];
+      return total >= 2 ? range(2, Math.min(MAX_TERM, total)).filter((d) => total % d === 0) : [];
   }
 }
 
@@ -45,7 +47,7 @@ function apply(op: Op, total: number, n: number): number {
 
 function attempt(target: number, round: number, rand: Rand): Equation {
   const weights = opWeights(round);
-  const numbers = [Math.floor(rand() * 21)];
+  const numbers = [Math.floor(rand() * (MAX_TERM + 1))];
   const ops: Op[] = [];
   let total = numbers[0];
   while (numbers.length < target) {

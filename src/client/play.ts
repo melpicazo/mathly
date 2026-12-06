@@ -1,6 +1,7 @@
 import type { ClientMsg, PlayerView, ServerMsg } from '../shared/protocol.js';
 import { ServerClock } from './clock.js';
 import { connectSocket, el, type Connection } from './dom.js';
+import { renderFooter } from './footer.js';
 import { INITIAL_PAD, padAppend, padBackspace, padOnSubmit, padOnView, padOnWelcome, padValue, type PadState } from './pad.js';
 
 const STORAGE_KEY = 'mathly.player';
@@ -8,6 +9,7 @@ const STORAGE_KEY = 'mathly.player';
 const clock = new ServerClock();
 const root = document.getElementById('root') as HTMLElement;
 const banner = document.getElementById('banner') as HTMLElement;
+renderFooter();
 
 let conn: Connection | null = null;
 let connected = false;

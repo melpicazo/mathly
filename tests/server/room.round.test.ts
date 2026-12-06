@@ -36,6 +36,34 @@ function keysOf(v: unknown, out: string[] = []): string[] {
 }
 
 describe('room rounds', () => {
+  it('answer window ends as soon as every player still in has locked in', () => {
+    const { room, ids } = setup(3);
+    toAnswer();
+    vi.advanceTimersByTime(3_000);
+    expect(room.submit(ids[0]!, 15)).toBe(true);
+    expect(room.submit(ids[1]!, 14)).toBe(true);
+    expect(room.phase).toBe('answer');
+    expect(room.submit(ids[2]!, 9)).toBe(true);
+    expect(room.phase).toBe('results');
+    // the old deadline timer must not fire into the next phase
+    vi.advanceTimersByTime(20_000);
+    expect(room.phase).toBe('results');
+  });
+
+  it('eliminated players are not waited for', () => {
+    const { room, ids } = setup(3);
+    toAnswer();
+    room.submit(ids[0]!, 15);
+    room.submit(ids[1]!, 15);
+    toResults(); // ids[2] blank → out
+    expect(room.advance('host-token')).toEqual({ ok: true });
+    vi.advanceTimersByTime(12_000);
+    expect(room.phase).toBe('answer');
+    room.submit(ids[0]!, 15);
+    room.submit(ids[1]!, 15);
+    expect(room.phase).toBe('results');
+  });
+
   it('scroll lasts (tokens+7)×sps', () => {
     const { room } = setup(2);
     vi.advanceTimersByTime(11_999);

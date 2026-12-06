@@ -2,6 +2,7 @@ import type { ClientMsg, HostView, ServerMsg } from '../shared/protocol.js';
 import { VIEWPORT_SLOTS } from '../game/difficulty.js';
 import { ServerClock } from './clock.js';
 import { connectSocket, el, type Connection } from './dom.js';
+import { renderFooter } from './footer.js';
 import { formatResultRow } from './results.js';
 import { tokenSlot } from './scroll.js';
 
@@ -10,6 +11,7 @@ const STORAGE_KEY = 'mathly.host';
 const clock = new ServerClock();
 const root = document.getElementById('root') as HTMLElement;
 const banner = document.getElementById('banner') as HTMLElement;
+renderFooter();
 const notice = document.getElementById('notice') as HTMLElement;
 
 let conn: Connection | null = null;

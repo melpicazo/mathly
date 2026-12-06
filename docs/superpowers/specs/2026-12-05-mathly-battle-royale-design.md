@@ -11,7 +11,7 @@ A match is a sequence of rounds. Every player starts at a score of 100. The host
 Each round has four phases.
 
 1. **Scroll.** The TV scrolls one equation from right to left. Tokens sit in equal slots, so the viewport shows at most seven tokens and at most three operators: `N op N op N op N`. Tokens enter from the right and leave from the left. The TV shows the round number and how many players are still in. It does not show a running total, and it does not show anyone's guess.
-2. **Answer.** When the last token has left the viewport, phones open a digit pad for 20 seconds. That window is always 20 seconds of unpaused time. The TV shows the countdown and how many answers are locked in. It does not show the guesses, the equation, or the answer.
+2. **Answer.** When the last token has left the viewport, phones open a digit pad for 20 seconds. That window is always 20 seconds of unpaused time, except that it closes at once when every player still in has locked in a guess. The TV shows the countdown and how many answers are locked in. It does not show the guesses, the equation, or the answer.
 3. **Results.** The TV shows the correct answer and, for every player who entered the round, their guess, the damage, the new score, and whether this round eliminated them. A blank is shown as no answer, with the score set to 0. The host chooses when to leave this screen. Advance is accepted only in this phase. Start is accepted only in the lobby.
 4. **Next.** If two or more players still have a score above zero, the next round scrolls. If one player is above zero, the winner screen shows that player. If every player who was still in has hit zero, the winner screen shows the closest guess or guesses, using the tie rules below.
 
@@ -19,7 +19,7 @@ An eliminated player stays connected, sees that they are out, and does not recei
 
 ## Arithmetic
 
-Equations use `+`, `−`, `×`, and `÷`, evaluated strictly left to right. There is no operator precedence. Every number is an integer, and every prefix of the equation — the first number, and the result after each operation — is an integer from 0 to 100 inclusive. The true answer is therefore always an integer from 0 to 100.
+Equations use `+`, `−`, `×`, and `÷`, evaluated strictly left to right. There is no operator precedence. Every number in the equation is a single digit (0 through 9). Every number is an integer, and every prefix of the equation — the first number, and the result after each operation — is an integer from 0 to 100 inclusive. The true answer is therefore always an integer from 0 to 100.
 
 Division appears only when the current total is divisible by the divisor. The divisor is an integer greater than or equal to 2. Multiplication uses an integer factor greater than or equal to 2, and only when the product is still at most 100. Addition uses an integer of at least 1 and cannot push the total past 100. Subtraction uses an integer of at least 1 and cannot push the total below 0. When the total is 0, multiplication and division are not offered, because both would leave it at 0.
 
@@ -46,12 +46,12 @@ Operation mix, among operations that have at least one legal operand:
 - Addition and subtraction each have weight 5 on every round.
 - Multiplication and division each have weight `min(r - 1, 5)`. On round 1 that weight is 0, so they do not appear. The weight rises by one each round until it matches addition and subtraction.
 
-The first number is chosen uniformly from 0 through 20. Each later operand is chosen uniformly from the legal set:
+The first number is chosen uniformly from 0 through 9. Each later operand is chosen uniformly from the legal set, and no operand is above 9:
 
-- Addition: every integer from 1 through `100 − total`.
-- Subtraction: every integer from 1 through `total`. If `total` is 0, subtraction has no legal operand.
-- Multiplication: every integer from 2 through `floor(100 / total)`, and only when `total` is at least 1 and that upper bound is at least 2.
-- Division: every divisor of `total` that is at least 2. If `total` is 0 or 1, division has no legal operand.
+- Addition: every integer from 1 through `min(9, 100 − total)`.
+- Subtraction: every integer from 1 through `min(9, total)`. If `total` is 0, subtraction has no legal operand.
+- Multiplication: every integer from 2 through `min(9, floor(100 / total))`, and only when `total` is at least 1 and that upper bound is at least 2.
+- Division: every divisor of `total` from 2 through 9. If `total` is 0 or 1, or it has no such divisor, division has no legal operand.
 
 The builder picks an operation by the weights above, then picks a legal operand. If the chosen operation has no legal operand, it is removed and the builder picks again. If no operation can be applied, that attempt ends.
 
@@ -125,7 +125,7 @@ Match tests:
 
 - Player messages during scroll and answer omit the tokens and the answer.
 - The server keeps one on-time guess and discards a second packet, a late packet, a packet while paused, and a packet from an eliminated player.
-- The answer deadline is 20 seconds of unpaused time.
+- The answer deadline is 20 seconds of unpaused time, and the window closes as soon as every player still in has locked in.
 - Scroll duration is `(tokenCount + 7) × secondsPerSlot`, with the speed rule above.
 - Only the host token can start or advance.
 - A start with fewer than two players is refused.

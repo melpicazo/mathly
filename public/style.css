@@ -25,6 +25,8 @@
   --text-xl: 6rem;
   --text-code: 9rem;
   --text-token: 5rem;
+
+  --scroll-width: 66.667vw; /* TV scroll box: two thirds of the screen */
 }
 
 * { box-sizing: border-box; }
@@ -36,6 +38,14 @@ body {
   color: var(--fg);
   font-family: var(--font-body);
   font-size: var(--text-md);
+}
+
+/* ---- Footer (both pages) ---- */
+.site-footer {
+  padding: var(--space-3);
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 /* ---- Host (TV) ---- */
@@ -119,9 +129,9 @@ body {
 
 .host .viewport {
   position: relative;
-  width: 100%;
+  width: var(--scroll-width);
   height: 10rem;
-  margin-top: var(--space-4);
+  margin: var(--space-4) auto 0;
   overflow: hidden;
   background: var(--surface);
   border: 2px solid var(--border);

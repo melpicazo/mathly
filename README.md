@@ -15,8 +15,8 @@ npm install
 npm start
 ```
 
-`npm start` builds the client bundles and runs the server, so it needs the dev
-dependencies (`tsx`, `esbuild`); do not install with `--omit=dev`.
+`npm start` builds the client bundles and runs the server. Everything it needs is
+in `dependencies`, so a production install (`npm install --omit=dev`) works too.
 
 The server listens on port 3000; set the `PORT` environment variable to change
 it (`PORT=8080 npm start`). On startup it logs the local URL plus every network

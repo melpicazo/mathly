@@ -1,9 +1,11 @@
 import type { Op } from './equation.js';
 
-export const START_SCORE = 100;
+export const START_SCORE = 50;
 export const MAX_PLAYERS = 30;
 export const MIN_PLAYERS = 2;
 export const VIEWPORT_SLOTS = 7;
+/** Get-ready countdown before every round's scroll. */
+export const COUNTDOWN_MS = 5_000;
 export const ANSWER_WINDOW_MS = 20_000;
 export const HOST_GRACE_MS = 120_000;
 export const LOBBY_IDLE_MS = 1_800_000;

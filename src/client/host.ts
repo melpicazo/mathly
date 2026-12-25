@@ -1,14 +1,17 @@
 import type { ClientMsg, HostView, ServerMsg } from '../shared/protocol.js';
-import { VIEWPORT_SLOTS } from '../game/difficulty.js';
+import { COUNTDOWN_MS, VIEWPORT_SLOTS, scrollDurationMs } from '../game/difficulty.js';
+import { BeatTracker, countdownBeat, scrollBeat } from './beats.js';
 import { ServerClock } from './clock.js';
 import { connectSocket, el, type Connection } from './dom.js';
 import { renderFooter } from './footer.js';
 import { formatEquation, formatResultRow } from './results.js';
 import { tokenSlot } from './scroll.js';
+import { playCountdownBeep, playGo, playTick, playVictory, unlockSoundOnGesture } from './sound.js';
 
 const STORAGE_KEY = 'mathly.host';
 
 const clock = new ServerClock();
+const beats = new BeatTracker();
 const root = document.getElementById('root') as HTMLElement;
 const banner = document.getElementById('banner') as HTMLElement;
 renderFooter();
@@ -156,6 +159,8 @@ function render(): void {
   switch (view.phase) {
     case 'lobby':
       return renderLobby(view);
+    case 'countdown':
+      return renderCountdown(view);
     case 'scroll':
       return renderScroll(view);
     case 'answer':
@@ -204,6 +209,34 @@ function renderLobby(v: HostView): void {
   );
 }
 
+function renderCountdown(v: HostView): void {
+  const c = v.countdown;
+  if (!c) return;
+  const count = el('p', 'countdown');
+  root.replaceChildren(
+    section(el('p', 'round', `Round ${v.round}`), el('p', 'label', 'Get ready'), count),
+  );
+  const place = (): void => {
+    const remaining = c.deadline - clock.now();
+    count.textContent = String(Math.min(COUNTDOWN_MS / 1000, Math.max(1, Math.ceil(remaining / 1000))));
+    // While reconnecting the server has paused the round, so stay silent.
+    if (v.paused || !connected) return;
+    if (beats.next(`countdown:${v.round}`, countdownBeat(remaining))) playCountdownBeep();
+  };
+  animate(place, v.paused);
+}
+
+/** Runs `place` now and, unless paused, on every frame until the next render. */
+function animate(place: () => void, paused: boolean): void {
+  place();
+  if (paused) return;
+  const frame = (): void => {
+    place();
+    rafId = requestAnimationFrame(frame);
+  };
+  rafId = requestAnimationFrame(frame);
+}
+
 function renderScroll(v: HostView): void {
   const sc = v.scroll;
   if (!sc) return;
@@ -221,6 +254,7 @@ function renderScroll(v: HostView): void {
       viewport,
     ),
   );
+  const totalMs = scrollDurationMs(sc.tokens.length, sc.secondsPerSlot);
   const place = (): void => {
     const elapsed = v.paused ? sc.elapsedMs : clock.now() - sc.startedAt;
     tokens.forEach((t, i) => {
@@ -228,14 +262,14 @@ function renderScroll(v: HostView): void {
       t.style.left = `${(slot / VIEWPORT_SLOTS) * 100}%`;
       t.style.visibility = slot > -1 && slot < VIEWPORT_SLOTS ? 'visible' : 'hidden';
     });
+    if (v.paused || !connected || elapsed >= totalMs) return;
+    const beat = scrollBeat(elapsed, sc.secondsPerSlot);
+    if (beats.next(`scroll:${v.round}`, beat)) {
+      if (beat === 0) playGo();
+      else playTick(beat);
+    }
   };
-  place();
-  if (v.paused) return;
-  const frame = (): void => {
-    place();
-    rafId = requestAnimationFrame(frame);
-  };
-  rafId = requestAnimationFrame(frame);
+  animate(place, v.paused);
 }
 
 function renderAnswer(v: HostView): void {
@@ -290,6 +324,8 @@ function renderResults(v: HostView): void {
 }
 
 function renderWinner(v: HostView): void {
+  // Once per room: this screen redraws whenever a phone drops or returns.
+  if (beats.next(`winner:${v.code}`, 0)) playVictory();
   const names = el('ul', 'winner-list');
   for (const n of v.winners ?? []) names.append(el('li', 'winner', n));
   const label = (v.winners?.length ?? 0) > 1 ? 'Winners' : 'Winner';
@@ -298,5 +334,6 @@ function renderWinner(v: HostView): void {
   );
 }
 
+unlockSoundOnGesture();
 render();
 connect();

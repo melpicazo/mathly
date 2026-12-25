@@ -1,6 +1,6 @@
 import type { ResultRow } from '../game/scoring.js';
 
-export type Phase = 'lobby' | 'scroll' | 'answer' | 'results' | 'winner' | 'closed';
+export type Phase = 'lobby' | 'countdown' | 'scroll' | 'answer' | 'results' | 'winner' | 'closed';
 
 export type ClientMsg =
   | { t: 'host:create' }
@@ -28,6 +28,7 @@ export interface HostView {
   round: number;
   players: PlayerSummary[];
   alive: number;
+  countdown?: { deadline: number };
   scroll?: { tokens: string[]; secondsPerSlot: number; startedAt: number; elapsedMs: number };
   answer?: { deadline: number; lockedCount: number };
   results?: { answer: number; equation: string[]; rows: (ResultRow & { name: string })[] };

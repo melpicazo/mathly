@@ -155,8 +155,10 @@ function render(): void {
   switch (view.phase) {
     case 'lobby':
       return renderLobby(view);
+    case 'countdown':
+      return renderWatch(view, 'Get ready');
     case 'scroll':
-      return renderScroll(view);
+      return renderWatch(view, 'Watch the TV');
     case 'answer':
       return renderAnswer(view);
     case 'results':
@@ -234,10 +236,10 @@ function renderLobby(v: PlayerView): void {
   );
 }
 
-function renderScroll(v: PlayerView): void {
+function renderWatch(v: PlayerView, headline: string): void {
   if (v.out) return outScreen(v);
   root.replaceChildren(
-    section(el('p', 'label', `Round ${v.round}`), el('p', 'headline', 'Watch the TV'), scoreLine(v)),
+    section(el('p', 'label', `Round ${v.round}`), el('p', 'headline', headline), scoreLine(v)),
   );
 }
 

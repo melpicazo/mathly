@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COUNTDOWN_MS } from '../../src/game/difficulty.js';
 import { Room } from '../../src/server/room.js';
 import type { ServerMsg } from '../../src/shared/protocol.js';
 import { last, makeRoom } from './helpers.js';
@@ -55,18 +56,19 @@ describe('room lobby', () => {
     expect(room.start('host-token')).toEqual({ ok: false, reason: 'Need at least two players' });
     joinN(1);
     expect(room.start('host-token')).toEqual({ ok: true });
-    expect(room.phase).toBe('scroll');
+    expect(room.phase).toBe('countdown');
   });
 
   it('start builds round 1 and exposes scroll to host only', () => {
     const { room, host, players, joinN } = makeRoom({ rand: () => 0.5 });
     const [a] = joinN(2);
     room.start('host-token');
+    vi.advanceTimersByTime(COUNTDOWN_MS);
     const hv = last(host, 'host');
     expect(hv.round).toBe(1);
     expect(hv.scroll!.tokens.length).toBeGreaterThan(0);
     expect(hv.scroll!.elapsedMs).toBe(0);
-    expect(hv.players.every((p) => p.score === 100)).toBe(true);
+    expect(hv.players.every((p) => p.score === 50)).toBe(true);
     const pv = last(players.get(a!)!, 'player');
     expect(pv.phase).toBe('scroll');
     expect(JSON.stringify(pv)).not.toContain('tokens');

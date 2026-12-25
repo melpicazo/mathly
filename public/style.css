@@ -24,9 +24,10 @@
   --text-lg: 3rem;
   --text-xl: 6rem;
   --text-code: 9rem;
-  --text-token: 5rem;
 
   --scroll-width: 66.667vw; /* TV scroll box: two thirds of the screen */
+  --scroll-height: 13vw;
+  --text-token: 9vw; /* scales with the box; one slot is a seventh of --scroll-width */
 }
 
 * { box-sizing: border-box; }
@@ -130,7 +131,7 @@ body {
 .host .viewport {
   position: relative;
   width: var(--scroll-width);
-  height: 10rem;
+  height: var(--scroll-height);
   margin: var(--space-4) auto 0;
   overflow: hidden;
   background: var(--surface);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ANSWER_WINDOW_MS,
+  COUNTDOWN_MS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   HOST_GRACE_MS,
@@ -45,6 +46,7 @@ export class Room {
   round = 0;
   readonly players = new Map<string, Player>();
   equation: Equation | null = null;
+  countdownDeadline = 0;
   scrollStartedAt = 0;
   answerDeadline = 0;
   guesses = new Map<string, number>();
@@ -55,7 +57,7 @@ export class Room {
   timer: ReturnType<typeof setTimeout> | null = null;
   scrollMs = 0;
   frozenElapsed = 0; // scroll ms already played, valid while paused
-  frozenRemaining = 0; // answer ms left, valid while paused
+  frozenRemaining = 0; // countdown or answer ms left, valid while paused
   private hostGraceTimer: ReturnType<typeof setTimeout> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -99,13 +101,16 @@ export class Room {
         this.close();
       }, HOST_GRACE_MS);
     }
-    if (this._phase === 'scroll' || this._phase === 'answer') this.pause();
+    if (this._phase === 'countdown' || this._phase === 'scroll' || this._phase === 'answer') {
+      this.pause();
+    }
     this.broadcast();
   }
 
   private pause(): void {
     const now = Date.now();
     if (this._phase === 'scroll') this.frozenElapsed = now - this.scrollStartedAt;
+    else if (this._phase === 'countdown') this.frozenRemaining = this.countdownDeadline - now;
     else this.frozenRemaining = this.answerDeadline - now;
     this.clearTimer();
     this.paused = true;
@@ -114,7 +119,10 @@ export class Room {
   private unpause(): void {
     const now = Date.now();
     this.paused = false;
-    if (this._phase === 'scroll') {
+    if (this._phase === 'countdown') {
+      this.countdownDeadline = now + this.frozenRemaining;
+      this.setTimer(this.frozenRemaining, () => this.beginScroll());
+    } else if (this._phase === 'scroll') {
       this.scrollStartedAt = now - this.frozenElapsed;
       this.setTimer(this.scrollMs - this.frozenElapsed, () => this.beginAnswer());
     } else if (this._phase === 'answer') {
@@ -225,11 +233,17 @@ export class Room {
     this.equation = eq;
     this.guesses = new Map();
     this.entrants = [...this.players.values()].filter((p) => !p.out).map((p) => p.id);
-    this.scrollStartedAt = Date.now();
+    this.scrollMs = scrollDurationMs(equationTokens(eq).length, secondsPerSlot(this.round));
+    this._phase = 'countdown';
+    this.countdownDeadline = Date.now() + COUNTDOWN_MS;
+    this.setTimer(COUNTDOWN_MS, () => this.beginScroll());
+    this.broadcast();
+  }
+
+  private beginScroll(): void {
     this._phase = 'scroll';
-    const ms = scrollDurationMs(equationTokens(eq).length, secondsPerSlot(this.round));
-    this.scrollMs = ms;
-    this.setTimer(ms, () => this.beginAnswer());
+    this.scrollStartedAt = Date.now();
+    this.setTimer(this.scrollMs, () => this.beginAnswer());
     this.broadcast();
   }
 
@@ -333,6 +347,9 @@ export function hostView(room: Room, now: number): HostView {
     })),
     alive: players.filter((p) => !p.out).length,
   };
+  if (room.phase === 'countdown') {
+    view.countdown = { deadline: room.paused ? now + room.frozenRemaining : room.countdownDeadline };
+  }
   if (room.phase === 'scroll' && room.equation) {
     view.scroll = {
       tokens: equationTokens(room.equation),

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COUNTDOWN_MS } from '../../src/game/difficulty.js';
 import type { Equation } from '../../src/game/equation.js';
 import type { ServerMsg } from '../../src/shared/protocol.js';
 import { hostView } from '../../src/server/room.js';
 import { last, makeRoom } from './helpers.js';
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: 0 });
+  vi.useFakeTimers({ now: -COUNTDOWN_MS });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -17,6 +18,7 @@ function setup(n: number, onClose?: () => void) {
   const ctx = makeRoom({ build: fixed, onClose });
   const ids = ctx.joinN(n);
   expect(ctx.room.start('host-token')).toEqual({ ok: true });
+  vi.advanceTimersByTime(COUNTDOWN_MS); // the scroll starts at time 0
   return { ...ctx, ids };
 }
 
@@ -27,6 +29,26 @@ function reattach(room: ReturnType<typeof setup>['room'], host: ServerMsg[]) {
 const closedCount = (msgs: ServerMsg[]) => msgs.filter((m) => m.t === 'closed').length;
 
 describe('host pause and resume', () => {
+  it('host drop pauses the countdown and resume restores what was left', () => {
+    const { room, host, joinN } = makeRoom({ build: fixed });
+    joinN(2);
+    room.start('host-token');
+    vi.advanceTimersByTime(2_000);
+    room.detachHost();
+    expect(room.paused).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(room.phase).toBe('countdown');
+    const frozen = hostView(room, Date.now());
+    expect(frozen.countdown!.deadline - frozen.serverNow).toBe(3_000);
+    reattach(room, host);
+    const v = last(host, 'host');
+    expect(v.countdown!.deadline - v.serverNow).toBe(3_000);
+    vi.advanceTimersByTime(2_999);
+    expect(room.phase).toBe('countdown');
+    vi.advanceTimersByTime(1);
+    expect(room.phase).toBe('scroll');
+  });
+
   it('host drop pauses scroll and resume seeks', () => {
     const { room, host, players, ids } = setup(2);
     vi.advanceTimersByTime(5_000);
@@ -128,7 +150,7 @@ describe('host grace', () => {
       const { room, players } = ctx;
       if (phase !== 'lobby') {
         room.start('host-token');
-        vi.advanceTimersByTime(12_000);
+        vi.advanceTimersByTime(COUNTDOWN_MS + 12_000);
         if (phase === 'winner') {
           room.submit(ids[0]!, 15);
           vi.advanceTimersByTime(20_000);

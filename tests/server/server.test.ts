@@ -81,7 +81,7 @@ describe('server', () => {
     for (const p of [p1, p2]) {
       for (;;) {
         const v = await p.next('player');
-        if (v.phase === 'scroll') {
+        if (v.phase === 'countdown') {
           expect(v).not.toHaveProperty('tokens');
           break;
         }

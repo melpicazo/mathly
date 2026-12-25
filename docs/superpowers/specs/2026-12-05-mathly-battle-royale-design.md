@@ -6,16 +6,23 @@ The server is the referee. It writes every equation, owns the clock, and is the 
 
 ## Match
 
-A match is a sequence of rounds. Every player starts at a score of 100. The host starts the match from the lobby once at least two players have joined. The room then locks: no one else can join.
+A match is a sequence of rounds. Every player starts at a score of 50. The host starts the match from the lobby once at least two players have joined. The room then locks: no one else can join.
 
-Each round has four phases.
+Each round has five phases.
 
-1. **Scroll.** The TV scrolls one equation from right to left. Tokens sit in equal slots, so the viewport shows at most seven tokens and at most three operators: `N op N op N op N`. Tokens enter from the right and leave from the left. The TV shows the round number and how many players are still in. It does not show a running total, and it does not show anyone's guess.
-2. **Answer.** When the last token has left the viewport, phones open a digit pad for 20 seconds. That window is always 20 seconds of unpaused time, except that it closes at once when every player still in has locked in a guess. The TV shows the countdown and how many answers are locked in. It does not show the guesses, the equation, or the answer.
-3. **Results.** The TV shows the correct answer, the round's full equation, and, for every player who entered the round, their guess, the damage, the new score, and whether this round eliminated them. A blank is shown as no answer, with the score set to 0. The host chooses when to leave this screen. Advance is accepted only in this phase. Start is accepted only in the lobby.
-4. **Next.** If two or more players still have a score above zero, the next round scrolls. If one player is above zero, the winner screen shows that player. If every player who was still in has hit zero, the winner screen shows the closest guess or guesses, using the tie rules below.
+1. **Countdown.** The TV counts down 5, 4, 3, 2, 1 with a beep on each number. The equation has not been sent to any client yet. Phones say to get ready.
+2. **Scroll.** The TV scrolls one equation from right to left. Tokens sit in equal slots, so the viewport shows at most seven tokens and at most three operators: `N op N op N op N`. Tokens enter from the right and leave from the left. The TV shows the round number and how many players are still in. It does not show a running total, and it does not show anyone's guess.
+3. **Answer.** When the last token has left the viewport, phones open a digit pad for 20 seconds. That window is always 20 seconds of unpaused time, except that it closes at once when every player still in has locked in a guess. The TV shows the countdown and how many answers are locked in. It does not show the guesses, the equation, or the answer.
+4. **Results.** The TV shows the correct answer, the round's full equation, and, for every player who entered the round, their guess, the damage, the new score, and whether this round eliminated them. A blank is shown as no answer, with the score set to 0. The host chooses when to leave this screen. Advance is accepted only in this phase. Start is accepted only in the lobby.
+5. **Next.** If two or more players still have a score above zero, the next round's countdown starts. If one player is above zero, the winner screen shows that player. If every player who was still in has hit zero, the winner screen shows the closest guess or guesses, using the tie rules below.
 
 An eliminated player stays connected, sees that they are out, and does not receive another pad.
+
+## Sound
+
+Only the TV makes sound, and every sound is synthesised in the browser, so there are no audio files. The countdown beeps once per number, and a longer, higher tone marks the start of the scroll. During the scroll, a tick and a tock alternate, one per slot travelled, so the ticking speeds up each round exactly as the scroll does. It stops when the answer window opens. A victory chime plays once when the winner screen appears. The TV is silent while the round is paused or it is reconnecting.
+
+Browsers block audio until the page has been clicked or a key pressed. Pressing Start does this. If the TV page is reloaded in the middle of a match, it stays silent until the next click or key press.
 
 ## Arithmetic
 
@@ -75,7 +82,7 @@ Only the host token can start the match and advance past results.
 
 ## Authority and messages
 
-The server is the only component that knows the equation during the scroll and the answer window. The host receives a scroll script: the tokens, the seconds per slot, and the server time at which the scroll started (or resumed). The TV animates from that clock. Player messages in those two phases say that a round is in progress, and during the answer phase they include the deadline. They do not include the tokens or the answer.
+The server is the only component that knows the equation during the countdown. During the scroll, the host receives a scroll script: the tokens, the seconds per slot, and the server time at which the scroll started (or resumed). The TV animates from that clock. Player messages during the countdown, the scroll and the answer window say that a round is in progress, and during the answer phase they include the deadline. They do not include the tokens or the answer.
 
 The server stores at most one guess per player per round, and only a guess that arrives while the answer window is open and the clock is not paused. Anything else is discarded: a second packet, a packet after the deadline, a packet while paused, a packet from an eliminated player, or a packet outside 0–9999.
 
@@ -85,8 +92,9 @@ An unknown code, a duplicate name, a 31st player, a join after the match has sta
 
 ## Reconnect and room lifetime
 
-If the host socket drops, the server pauses the scroll or the answer clock and remembers the elapsed time. Phones are told that the TV is gone and cannot submit. The host page reconnects on its own and sends the room code with the host token.
+If the host socket drops, the server pauses the countdown, the scroll or the answer clock and remembers the elapsed time. Phones are told that the TV is gone and cannot submit. The host page reconnects on its own and sends the room code with the host token.
 
+- If the token matches during the countdown, it continues from the time that was left.
 - If the token matches during the scroll, the server sends the same script and the milliseconds already played, and the TV seeks to that point.
 - If the token matches during the answer window, the new deadline is now plus the time that was left. Phones that already submitted stay locked. The others get the pad back for the remainder.
 - If the token matches in the lobby, on results, or on the winner screen, that screen is restored.
@@ -126,11 +134,12 @@ Match tests:
 - Player messages during scroll and answer omit the tokens and the answer.
 - The server keeps one on-time guess and discards a second packet, a late packet, a packet while paused, and a packet from an eliminated player.
 - The answer deadline is 20 seconds of unpaused time, and the window closes as soon as every player still in has locked in.
+- Every round opens with a 5-second countdown, during which no client has the equation.
 - Scroll duration is `(tokenCount + 7) × secondsPerSlot`, with the speed rule above.
 - Only the host token can start or advance.
 - A start with fewer than two players is refused.
 - Reconnect with a player token restores the seat and the remaining answer time.
-- A host drop pauses the clock; a host token reconnect seeks the scroll or restores the remaining answer time; two minutes without the host closes the room.
+- A host drop pauses the clock; a host token reconnect seeks the scroll or restores the remaining countdown or answer time; two minutes without the host closes the room.
 
 ## Out of scope
 
